@@ -1,0 +1,179 @@
+
+Session altered.
+
+
+Session altered.
+
+== R01 (jointure externe) · Par site, combien de trajets proposés n'ont jamais été réservés ?
+
+VILLE         TRAJETS JAMAIS_RESERVES        PCT
+---------- ---------- --------------- ----------
+Bordeaux       157771           54225       34.4
+Grenoble        75735           25183       33.3
+Paris               0               0
+Rennes         109351           36719       33.6
+
+4 rows selected.
+
+== R02 (HAVING) · Quels passagers ont confirmé au moins 25 réservations ?
+
+ID_PASSAGER NOM            PRENOM          NB_RESA    DEPENSE
+----------- -------------- ------------ ---------- ----------
+       4822 Henry          Adam                 31        898
+      12003 Henry          Yanis                30       1003
+       4941 Lefebvre       Ismaël               29        915
+       1556 Thomas         Mila                 28        883
+      12632 Henry          Adam                 28        839
+      13860 Leroy          Amine                28       1075
+       2520 Laurent        Paul                 27        717
+       3384 Henry          Louis                27        823
+       9439 Novak          Paul                 27        764
+      14092 Garnier        Arthur               27        669
+      16462 Bertrand       Louise               27        842
+      19859 Lefebvre       Eva                  27        829
+        203 Rossi          Chloé                26        761
+       2223 Rossi          Nathan               26        763
+       2542 Garcia         Karim                26        807
+       3757 Nguyen         Chloé                26        657
+       4377 Nguyen         Tom                  26        649
+       5147 Benali         Zoé                  26        736
+       6503 Benali         Lina                 26        645
+       9467 Morel          Yanis                26        912
+      13069 Michel         Emma                 26        683
+      14287 David          Sacha                26        659
+      15708 François       Louis                26        683
+      16710 Dubois         Mila                 26        727
+      17501 Dupont         Lucie                26        831
+      18952 Roussel        Adam                 26        766
+         61 Girard         Léo                  25        775
+       1846 Laurent        Inès                 25        695
+       3095 Richard        Ismaël               25        754
+       4887 Haddad         Zoé                  25        831
+       6820 Garnier        Léa                  25        897
+       6835 François       Julia                25        742
+       8208 Schmidt        Sacha                25        813
+       8536 Simon          Chloé                25        666
+       8553 Nicolas        Léa                  25        738
+       9050 Simon          Lucie                25        776
+      10694 Moreau         Lina                 25        740
+      11344 Schmidt        Gabriel              25        685
+      11670 Robert         Ali                  25        642
+      12593 Kowalski       Sarah                25        824
+      12767 Richard        Lina                 25        728
+      13178 Diallo         Anna                 25        681
+      14249 Richard        Clara                25        705
+      14618 Diallo         Hugo                 25        805
+      15369 Martin         Jade                 25        778
+      18421 Durand         Julia                25        777
+      18790 Roux           Ali                  25        650
+      19044 Guérin         Emma                 25        775
+
+48 rows selected.
+
+== R03 (sous-requête corrélée) · Par site, combien de trajets de juillet 2026 coûtent plus de 1,7 fois le prix moyen de leur site ?
+
+VILLE      TRAJETS_CHERS   PRIX_MIN
+---------- ------------- ----------
+Bordeaux             401         43
+Grenoble             202         43
+Rennes               302         43
+
+3 rows selected.
+
+== R04 (division) · Quels passagers ont confirmé au moins un trajet sur CHACUN des sites ?
+
+PASSAGERS_TROIS_SITES        PCT
+--------------------- ----------
+                 2846         14
+
+1 row selected.
+
+== R05 (fenêtrage) · Les trois meilleurs mois de chaque site en chiffre d'affaires
+
+VILLE      MOIS            CA       RANG
+---------- ------- ---------- ----------
+Bordeaux   2025-05     152126          1
+Bordeaux   2026-08     151837          2
+Bordeaux   2025-10     151276          3
+Grenoble   2026-12      77258          1
+Grenoble   2026-03      76596          2
+Grenoble   2025-12      76456          3
+Rennes     2025-07     108108          1
+Rennes     2026-07     108069          2
+Rennes     2025-01     107807          3
+
+9 rows selected.
+
+== R06 (fenêtrage, LAG) · Évolution mensuelle du nombre d'opérations passées en 2026
+
+MOIS            NB      ECART EVOLUTION_PCT
+------- ---------- ---------- -------------
+2026-01      11735
+2026-02      10525      -1210         -10.3
+2026-03      11693       1168          11.1
+2026-04      11127       -566          -4.8
+2026-05      10981       -146          -1.3
+2026-06       8872      -2109         -19.2
+2026-07      19356      10484         118.2
+2026-08       8122     -11234           -58
+2026-09       9761       1639          20.2
+2026-10      11473       1712          17.5
+2026-11       8465      -3008         -26.2
+2026-12       2805      -5660         -66.9
+
+12 rows selected.
+
+== R07 · Taux de remplissage par site et catégorie
+
+VILLE      CODE_CATEGORIE       PLACES    VENDUES REMPLISSAGE_PCT
+---------- ---------------- ---------- ---------- ---------------
+Bordeaux   domicile-travail      98409      35139            35.7
+Bordeaux   vacances              98916      35362            35.7
+Bordeaux   week-end              97978      34827            35.5
+Bordeaux   événement             98412      34896            35.5
+Grenoble   domicile-travail      47459      17454            36.8
+Grenoble   vacances              47383      17413            36.7
+Grenoble   week-end              47389      17236            36.4
+Grenoble   événement             47191      17351            36.8
+Rennes     domicile-travail      68410      24835            36.3
+Rennes     vacances              68747      24804            36.1
+Rennes     week-end              68396      24699            36.1
+Rennes     événement             68244      24632            36.1
+
+12 rows selected.
+
+== R08 (ROLLUP) · Taux d'annulation par site et au total
+
+VILLE      OPERATIONS   ANNULEES ANNULATION_PCT
+---------- ---------- ---------- --------------
+Bordeaux       125351       9964           7.95
+Grenoble        61983       4755           7.67
+Rennes          88160       6834           7.75
+TOTAL          275494      21553           7.82
+
+4 rows selected.
+
+== R09 · Les cinq trajets multi-étapes confirmés les plus chers qui traversent les trois sites
+
+ID_GROUPE      ETAPES      TOTAL ITINERAIRE
+---------- ---------- ---------- ------------------------------------------------------------
+G01068              4        163 Bordeaux > Rennes > Grenoble > Bordeaux
+G02637              4        157 Rennes > Grenoble > Bordeaux > Grenoble
+G00293              4        156 Rennes > Bordeaux > Grenoble > Rennes
+G00861              4        156 Grenoble > Bordeaux > Rennes > Grenoble
+G02317              4        156 Grenoble > Bordeaux > Grenoble > Rennes
+
+5 rows selected.
+
+== R10 · Le pic « départs en vacances » : que pèse la journée record face à une journée moyenne, et à quelles heures ?
+
+HEUR OPERATIONS PAR_MINUTE TOTAL_JOUR FOIS_MOYENNE
+---- ---------- ---------- ---------- ------------
+21 h        532        8.9      11983         35.8
+18 h        520        8.7      11983         35.8
+20 h        519        8.7      11983         35.8
+13 h        514        8.6      11983         35.8
+23 h        514        8.6      11983         35.8
+
+5 rows selected.
+

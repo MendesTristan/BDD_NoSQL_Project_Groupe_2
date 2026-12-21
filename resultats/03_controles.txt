@@ -1,0 +1,93 @@
+
+Session altered.
+
+
+Session altered.
+
+== C1 · personnes distinctes (sur le fichier source, puis sur la table fusionnée)
+
+C1_FICHIER
+----------
+     20270
+
+1 row selected.
+
+
+        C1
+----------
+     20270
+
+1 row selected.
+
+== C2 · opérations non valides, par motif
+
+MOTIF                        C2
+-------------------- ----------
+DATE_APRES_DEPART            72
+TRAJET_INEXISTANT           152
+MONTANT_NEGATIF              80
+TOTAL                       304
+
+4 rows selected.
+
+== C3 · opérations valides confirmées
+
+        C3
+----------
+    253941
+
+1 row selected.
+
+== C4 · jour où le plus d'opérations valides ont été passées
+
+JOUR               C4
+---------- ----------
+2026-07-08      11983
+
+1 row selected.
+
+== C5 · chiffre d'affaires par site
+
+ ID_AGENCE VILLE              C5
+---------- ---------- ----------
+         2 Rennes        2473852
+         3 Bordeaux      3498647
+         4 Grenoble      1746325
+
+3 rows selected.
+
+== C6 · personnes ayant des opérations valides sur au moins deux sites
+
+        C6
+----------
+     10434
+
+1 row selected.
+
+== C7 · trajets en sur-réservation
+
+        C7
+----------
+        23
+
+1 row selected.
+
+== C8 · opérations groupées dont les opérations valides engagent au moins deux sites
+
+        C8
+----------
+      1890
+
+1 row selected.
+
+== C9 · places confirmées par catégorie
+
+CODE_CATEGORIE           C9
+---------------- ----------
+domicile-travail      77428
+vacances              77579
+week-end              76762
+événement             76879
+
+4 rows selected.
+

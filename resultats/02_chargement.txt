@@ -1,0 +1,120 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:00.08
+== Lignes lues dans les fichiers
+
+   AGENCES  PASSAGERS    TRAJETS RESERVATIONS
+---------- ---------- ---------- ------------
+         4      20330     342857       275798
+
+1 row selected.
+
+Elapsed: 00:00:01.52
+
+4 rows created.
+
+Elapsed: 00:00:02.47
+
+4 rows created.
+
+Elapsed: 00:00:00.37
+== Défaut 1 : doublons de personnes (casse, espaces) -> fusion sur le plus petit identifiant
+
+20330 rows created.
+
+Elapsed: 00:00:01.90
+
+342857 rows created.
+
+Elapsed: 00:00:05.30
+
+Commit complete.
+
+Elapsed: 00:00:00.02
+
+Table created.
+
+Elapsed: 00:00:02.27
+== Défaut 2 : opérations non valides -> rejet tracé avec son motif
+
+304 rows created.
+
+Elapsed: 00:00:00.10
+
+2661 rows created.
+
+Elapsed: 00:00:00.08
+
+275494 rows created.
+
+Elapsed: 00:00:03.01
+
+Commit complete.
+
+Elapsed: 00:00:00.00
+== Compteur de places confirmées (dénormalisation)
+
+211961 rows merged.
+
+Elapsed: 00:00:05.22
+== Défauts 3 à 6 : lignes conservées et signalées
+
+23 rows created.
+
+Elapsed: 00:00:00.06
+
+59 rows created.
+
+Elapsed: 00:00:00.01
+
+107 rows created.
+
+Elapsed: 00:00:00.11
+
+6 rows created.
+
+Elapsed: 00:00:00.14
+
+Commit complete.
+
+Elapsed: 00:00:00.00
+== Contrôle : tout ce qui est lu est soit chargé, soit rejeté, soit fusionné
+
+ PERSONNES  FUSIONNES    TRAJETS    VALIDES   REJETEES
+---------- ---------- ---------- ---------- ----------
+     20270         60     342857     275494        304
+
+1 row selected.
+
+
+TYPE_ANOMALIE                                                                                                                                                            NB
+---------------------------------------------------------------------------------------------------------------------------------------------------------------- ----------
+DOUBLE_RESERVATION_MEME_TRAJET                                                                                                                                            6
+PASSAGER_SANS_EMAIL                                                                                                                                                      59
+RESERVATION_AVANT_INSCRIPTION                                                                                                                                           107
+SURRESERVATION_HISTORIQUE                                                                                                                                                23
+
+4 rows selected.
+
+
+PL/SQL procedure successfully completed.
+
+== Preuve : les contraintes déclaratives refusent elles-mêmes deux des trois motifs
+MONTANT_NEGATIF (réservation 1016) -> ORA-02290: check constraint (COVOIT.CK_RESA_MONTANT) violated
+TRAJET_INEXISTANT (réservation 939) -> ORA-02291: integrity constraint (COVOIT.FK_RESA_TRAJET) violated - parent key not found
+
+PL/SQL procedure successfully completed.
+
+
+Table dropped.
+
+
+PL/SQL procedure successfully completed.
+
