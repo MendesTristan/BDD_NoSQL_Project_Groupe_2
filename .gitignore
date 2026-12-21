@@ -1,0 +1,9 @@
+# CSV extraits du zip par executer.py
+donnees/groupe_02/
+# fichiers intermédiaires générés pour les moteurs NoSQL
+nosql/genere/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+~$*

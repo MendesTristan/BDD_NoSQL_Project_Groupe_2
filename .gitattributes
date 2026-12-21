@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.sql text eol=lf
+*.js text eol=lf
+*.py text eol=lf
+*.cypher text eol=lf
+*.lua text eol=lf
+*.zip binary

@@ -1,0 +1,76 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+User created.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+User created.
+
+
+User created.
+
+
+User created.
+
+
+Grant succeeded.
+
+
+Role created.
+
+
+Role created.
+
+
+User created.
+
+
+User created.
+
+
+User created.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Directory created.
+
+
+Grant succeeded.
+
+
+USERNAME                                                                                                                         ACCOUNT_STATUS
+-------------------------------------------------------------------------------------------------------------------------------- --------------------------------
+COVOIT                                                                                                                           OPEN
+COVOIT_AGENT_GRENOBLE                                                                                                            OPEN
+COVOIT_AGENT_RENNES                                                                                                              OPEN
+COVOIT_ANALYSTE                                                                                                                  OPEN
+COVOIT_BORDEAUX                                                                                                                  OPEN
+COVOIT_GRENOBLE                                                                                                                  OPEN
+COVOIT_RENNES                                                                                                                    OPEN
+
+7 rows selected.
+
