@@ -35,34 +35,34 @@ Table created.
 Table created.
 
 
-TABLE_NAME                                                                                                                       C         NB
--------------------------------------------------------------------------------------------------------------------------------- - ----------
-AGENCE                                                                                                                           C          5
-AGENCE                                                                                                                           P          1
-AGENCE                                                                                                                           R          1
-AGENCE                                                                                                                           U          1
-ANOMALIE_DONNEE                                                                                                                  C          2
-ANOMALIE_DONNEE                                                                                                                  P          1
-CATEGORIE                                                                                                                        P          1
-GROUPE_RESERVATION                                                                                                               C          1
-GROUPE_RESERVATION                                                                                                               P          1
-GROUPE_RESERVATION                                                                                                               R          1
-GROUPE_RESERVATION                                                                                                               U          1
-PASSAGER                                                                                                                         C          7
-PASSAGER                                                                                                                         P          1
-PASSAGER                                                                                                                         R          1
-PASSAGER                                                                                                                         U          1
-PASSAGER_ALIAS                                                                                                                   C          1
-PASSAGER_ALIAS                                                                                                                   P          1
-PASSAGER_ALIAS                                                                                                                   R          1
-RESERVATION                                                                                                                      C          9
-RESERVATION                                                                                                                      P          1
-RESERVATION                                                                                                                      R          3
-RESERVATION_REJETEE                                                                                                              C          3
-RESERVATION_REJETEE                                                                                                              P          1
-TRAJET                                                                                                                           C         13
-TRAJET                                                                                                                           P          1
-TRAJET                                                                                                                           R          2
+TABLE_NAME               C         NB
+------------------------ - ----------
+AGENCE                   C          5
+AGENCE                   P          1
+AGENCE                   R          1
+AGENCE                   U          1
+ANOMALIE_DONNEE          C          2
+ANOMALIE_DONNEE          P          1
+CATEGORIE                P          1
+GROUPE_RESERVATION       C          1
+GROUPE_RESERVATION       P          1
+GROUPE_RESERVATION       R          1
+GROUPE_RESERVATION       U          1
+PASSAGER                 C          7
+PASSAGER                 P          1
+PASSAGER                 R          1
+PASSAGER                 U          1
+PASSAGER_ALIAS           C          1
+PASSAGER_ALIAS           P          1
+PASSAGER_ALIAS           R          1
+RESERVATION              C          9
+RESERVATION              P          1
+RESERVATION              R          3
+RESERVATION_REJETEE      C          3
+RESERVATION_REJETEE      P          1
+TRAJET                   C         13
+TRAJET                   P          1
+TRAJET                   R          2
 
 26 rows selected.
 

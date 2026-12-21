@@ -7,7 +7,7 @@ Session altered.
 
 PL/SQL procedure successfully completed.
 
-Elapsed: 00:00:00.08
+Elapsed: 00:00:00.13
 == Lignes lues dans les fichiers
 
    AGENCES  PASSAGERS    TRAJETS RESERVATIONS
@@ -16,59 +16,59 @@ Elapsed: 00:00:00.08
 
 1 row selected.
 
-Elapsed: 00:00:01.52
+Elapsed: 00:00:02.74
 
 4 rows created.
 
-Elapsed: 00:00:02.47
+Elapsed: 00:00:03.18
 
 4 rows created.
 
-Elapsed: 00:00:00.37
+Elapsed: 00:00:04.25
 == Défaut 1 : doublons de personnes (casse, espaces) -> fusion sur le plus petit identifiant
 
 20330 rows created.
 
-Elapsed: 00:00:01.90
+Elapsed: 00:00:00.90
 
 342857 rows created.
 
-Elapsed: 00:00:05.30
-
-Commit complete.
-
-Elapsed: 00:00:00.02
-
-Table created.
-
-Elapsed: 00:00:02.27
-== Défaut 2 : opérations non valides -> rejet tracé avec son motif
-
-304 rows created.
-
-Elapsed: 00:00:00.10
-
-2661 rows created.
-
-Elapsed: 00:00:00.08
-
-275494 rows created.
-
-Elapsed: 00:00:03.01
+Elapsed: 00:00:06.01
 
 Commit complete.
 
 Elapsed: 00:00:00.00
+
+Table created.
+
+Elapsed: 00:00:02.05
+== Défaut 2 : opérations non valides -> rejet tracé avec son motif
+
+304 rows created.
+
+Elapsed: 00:00:00.72
+
+2661 rows created.
+
+Elapsed: 00:00:00.06
+
+275494 rows created.
+
+Elapsed: 00:00:04.14
+
+Commit complete.
+
+Elapsed: 00:00:00.01
 == Compteur de places confirmées (dénormalisation)
 
 211961 rows merged.
 
-Elapsed: 00:00:05.22
+Elapsed: 00:00:05.57
 == Défauts 3 à 6 : lignes conservées et signalées
 
 23 rows created.
 
-Elapsed: 00:00:00.06
+Elapsed: 00:00:00.03
 
 59 rows created.
 
@@ -76,15 +76,15 @@ Elapsed: 00:00:00.01
 
 107 rows created.
 
-Elapsed: 00:00:00.11
+Elapsed: 00:00:00.10
 
 6 rows created.
 
-Elapsed: 00:00:00.14
+Elapsed: 00:00:00.13
 
 Commit complete.
 
-Elapsed: 00:00:00.00
+Elapsed: 00:00:00.01
 == Contrôle : tout ce qui est lu est soit chargé, soit rejeté, soit fusionné
 
  PERSONNES  FUSIONNES    TRAJETS    VALIDES   REJETEES
@@ -94,12 +94,12 @@ Elapsed: 00:00:00.00
 1 row selected.
 
 
-TYPE_ANOMALIE                                                                                                                                                            NB
----------------------------------------------------------------------------------------------------------------------------------------------------------------- ----------
-DOUBLE_RESERVATION_MEME_TRAJET                                                                                                                                            6
-PASSAGER_SANS_EMAIL                                                                                                                                                      59
-RESERVATION_AVANT_INSCRIPTION                                                                                                                                           107
-SURRESERVATION_HISTORIQUE                                                                                                                                                23
+TYPE_ANOMALIE                            NB
+-------------------------------- ----------
+DOUBLE_RESERVATION_MEME_TRAJET            6
+PASSAGER_SANS_EMAIL                      59
+RESERVATION_AVANT_INSCRIPTION           107
+SURRESERVATION_HISTORIQUE                23
 
 4 rows selected.
 
