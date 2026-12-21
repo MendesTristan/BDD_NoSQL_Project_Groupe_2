@@ -43,59 +43,17 @@ RG12, RG13, RG14 et RG17 portent sur plusieurs lignes ou plusieurs tables : une 
 
 ## 3. Schéma entité-association
 
-```mermaid
-erDiagram
-    AGENCE |o--o{ AGENCE : "dépend de"
-    AGENCE ||--o{ PASSAGER : "rattache"
-    AGENCE ||--o{ TRAJET : "propose"
-    CATEGORIE ||--o{ TRAJET : "classe"
-    PASSAGER ||--o{ RESERVATION : "passe"
-    TRAJET ||--o{ RESERVATION : "concerne"
-    PASSAGER ||--o{ GROUPE_RESERVATION : "commande"
-    GROUPE_RESERVATION |o--|{ RESERVATION : "regroupe"
+Notation du cours M1-1 : entités en rectangles (identifiant souligné), associations en ovales, cardinalités (min, max)
+écrites côté entité. Fichier source à ouvrir dans draw.io : [`L1_schema_EA.drawio`](L1_schema_EA.drawio) ;
+export : [`L1_schema_EA.png`](L1_schema_EA.png) (et [`L1_schema_EA.svg`](L1_schema_EA.svg)).
 
-    AGENCE {
-        int id_agence PK
-        string nom
-        string ville
-        string role
-    }
-    CATEGORIE {
-        string code_categorie PK
-    }
-    PASSAGER {
-        int id_passager PK
-        string nom
-        string prenom
-        string email
-        string telephone
-        date date_inscription
-    }
-    TRAJET {
-        int id_trajet PK
-        string libelle
-        datetime debut
-        int duree_minutes
-        int capacite
-        decimal prix_unitaire
-    }
-    RESERVATION {
-        int id_reservation PK
-        datetime date_reservation
-        int nb_places
-        decimal montant
-        string statut
-    }
-    GROUPE_RESERVATION {
-        string id_groupe PK
-    }
-```
+![Schéma entité-association](L1_schema_EA.png)
 
-Le diagramme ci-dessus montre la forme finale des entités. Au niveau conceptuel, il se lit ainsi :
+Lecture du schéma :
 
 - **Association porteuse.** RESERVER relie PASSAGER (0,n) et TRAJET (0,n). Elle porte la date, le nombre de places, le montant et le statut. Comme un même couple (passager, trajet) peut se répéter (RG09), l'association reçoit son propre identifiant `id_reservation` et devient l'entité RESERVATION.
-- **Association réflexive.** DEPENDRE relie AGENCE à elle-même : un site dépend de (1,1) un siège, et le siège a (0,n) sites (RG02).
-- **Opération groupée.** Un GROUPE_RESERVATION est commandé par (1,1) passager. Il regroupe (2,n) réservations, toutes de ce passager (RG11, RG12). Une réservation appartient à (0,1) groupe.
+- **Association réflexive.** DEPENDRE relie AGENCE à elle-même : une agence dépend de (0,1) agence : chaque site dépend du siège, le siège ne dépend de personne ; le siège a (0,n) sites (RG02).
+- **Opération groupée.** Un GROUPE_RESERVATION est commandé par (1,1) passager. Il regroupe (2,n) réservations, toutes de ce passager (RG11, RG12). Une réservation appartient à (0,1) groupe. REGROUPER relie le groupe à l'association RESERVER (agrégation) : c'est possible parce que RESERVER a son propre identifiant.
 
 Cardinalités vérifiées sur la base chargée :
 
