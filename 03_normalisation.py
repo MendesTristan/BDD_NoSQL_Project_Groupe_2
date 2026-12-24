@@ -1,3 +1,4 @@
+"""L3 : produit le fichier des opérations « à plat » (réservation, passager et trajet) depuis donnees_groupe_02.zip."""
 import argparse
 import csv
 import io

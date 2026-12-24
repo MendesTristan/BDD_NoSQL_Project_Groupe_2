@@ -1,0 +1,56 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+== Dépendances fonctionnelles testées sur les données (0 violation = la dépendance tient)
+id_reservation             -> id_passager,id_trajet,date_reservation,nb_places,montant,statut,id_group      0 violation(s)
+id_passager                -> nom,prenom,email,telephone,ville_passager,agence_passager,date_inscripti      0 violation(s)
+id_trajet                  -> libelle,categorie,agence_trajet,debut,duree_minutes,capacite,prix_unitai      0 violation(s)
+agence_trajet              -> nom_agence,ville_agence                                                       0 violation(s)
+ville_passager             -> agence_passager                                                               0 violation(s)
+agence_passager            -> ville_passager                                                                0 violation(s)
+id_trajet,nb_places        -> montant                                                                       0 violation(s)
+id_groupe                  -> id_passager                                                                   8 violation(s)
+id_groupe                  -> id_passager_fusionne                                                          0 violation(s)
+id_groupe                  -> date_reservation                                                           1576 violation(s)
+nom,prenom                 -> id_passager                                                                1996 violation(s)
+id_passager,id_trajet      -> id_reservation                                                                8 violation(s)
+
+PL/SQL procedure successfully completed.
+
+== Coût de la redondance : même contenu, à plat puis décomposé (données seules, hors index)
+
+FORME           TABLES         MO
+----------- ---------- ----------
+décomposé            6       43.3
+à plat               1         72
+
+2 rows selected.
+
+== Décomposition sans perte : la jointure des relations redonne exactement le fichier à plat
+
+LIGNES_A_PLAT LIGNES_RETROUVEES
+------------- -----------------
+       275494            275494
+
+1 row selected.
+
+== Dénormalisation assumée : le compteur TRAJET.PLACES_CONFIRMEES est égal à la somme des réservations
+
+   TRAJETS     ECARTS
+---------- ----------
+    342857          0
+
+1 row selected.
+
+
+Table dropped.
+

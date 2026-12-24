@@ -2,6 +2,8 @@
 
 ## Fichier à plat
 
+Le fichier à plat est produit de deux façons, qui donnent les mêmes 275 494 lignes. Le script Python le produit en CSV. L'étape Oracle [`sql/05_normalisation.sql`](../sql/05_normalisation.sql) le construit en table pour mesurer les dépendances (sortie : [`resultats/05_normalisation.txt`](../resultats/05_normalisation.txt)) ; elle se lance avec `python executer.py 05`.
+
 Depuis la racine du dépôt, lancer `python 03_normalisation.py` (Python 3.10+, sans dépendance externe). Le script lit directement `donnees/donnees_groupe_02.zip` et produit `donnees/groupe_02/operations_a_plat.csv` en UTF-8. Pour choisir un autre emplacement, utiliser `python 03_normalisation.py --sortie operations_a_plat.csv`.
 
 Une ligne représente une réservation valide, confirmée ou annulée. Les 275 798 lignes sources donnent 275 494 lignes à plat et 304 rejets tracés par L2 (152 trajets introuvables, 80 montants négatifs, 72 dates après le départ). Les 23 trajets déjà en sur-réservation sont conservés. Le fichier couvre 20 270 personnes et 226 730 trajets réservés sur les 342 857 trajets du catalogue. Le catalogue complet reste nécessaire pour R01.
@@ -10,7 +12,7 @@ Comme en L2, les adresses sont mises en minuscules sans espaces. Pour chaque adr
 
 ## Dépendances fonctionnelles
 
-Les flèches indiquent qu'une valeur à gauche détermine une seule valeur à droite. Les règles RG03 à RG13 du modèle justifient les dépendances suivantes. Le script contrôle l'unicité des identifiants, la correspondance des villes et le propriétaire des groupes.
+Les flèches indiquent qu'une valeur à gauche détermine une seule valeur à droite. Les règles RG03 à RG13 du modèle justifient les dépendances suivantes. Chacune est aussi vérifiée sur les données (section « Preuves mesurées »). Le script contrôle l'unicité des identifiants, la correspondance des villes et le propriétaire des groupes.
 
 | Déterminant | Attributs déterminés |
 | --- | --- |
@@ -18,6 +20,7 @@ Les flèches indiquent qu'une valeur à gauche détermine une seule valeur à dr
 | id_passager | nom, prenom, email, telephone, date_inscription, id_site_passager |
 | id_trajet | libelle, categorie, id_site_trajet, debut, duree_minutes, capacite, prix_unitaire |
 | id_site_passager | ville_passager |
+| ville_passager | id_site_passager |
 | id_site_trajet | ville_trajet |
 | id_groupe renseigné | id_passager |
 
@@ -35,11 +38,37 @@ Les valeurs sont atomiques et la clé simple exclut les dépendances partielles.
 | RESERVATION | id_reservation | date_reservation, nb_places, montant, statut, id_passager, id_trajet, id_groupe facultatif |
 | GROUPE_RESERVATION | id_groupe | id_passager |
 
-La projection d'AGENCE est commune aux deux rôles de site. Le modèle L1 ajoute les informations administratives des agences et le référentiel CATEGORIE. Pour les dépendances ordinaires du tableau, chaque déterminant est une clé de sa relation. Les deux dépendances de ville sont préservées par AGENCE.
+La projection d'AGENCE est commune aux deux rôles de site. Le modèle L1 ajoute les informations administratives des agences et le référentiel CATEGORIE. Pour les dépendances du tableau, hors celle du groupe, chaque déterminant est une clé de sa relation. Les deux dépendances de ville sont préservées par AGENCE.
 
-La règle de groupe s'applique uniquement aux lignes groupées. En théorie, on peut séparer les réservations individuelles (avec id_passager) des réservations groupées (avec id_groupe, dont on déduit le passager par GROUPE_RESERVATION). Chaque relation obtenue est alors en BCNF pour les dépendances indiquées. En pratique, L1 conserve une table RESERVATION unique et répète le passager pour les lignes groupées. La clé étrangère composée (id_groupe, id_passager) empêche toute divergence avec le propriétaire du groupe. Cette redondance facilite les requêtes par passager sur les deux types de réservation.
+La règle de groupe s'applique uniquement aux lignes groupées. En théorie, on peut séparer les réservations individuelles (avec id_passager) des réservations groupées (avec id_groupe, dont on déduit le passager par GROUPE_RESERVATION). Chaque relation obtenue est alors en BCNF pour les dépendances indiquées. En pratique, L1 conserve une table RESERVATION unique et répète le passager pour les lignes groupées. La clé étrangère composée (id_groupe, id_passager) empêche toute divergence avec le propriétaire du groupe. Cette redondance facilite les requêtes par passager sur les deux types de réservation. C'est une seconde dénormalisation assumée : la dépendance id_groupe → id_passager est transitive dans RESERVATION (id_reservation → id_groupe → id_passager). Au sens strict, cette table n'est donc pas en 3NF pour les lignes groupées.
 
 La reconstruction est sans perte. Chaque réservation rejoint exactement un passager et un trajet par leurs clés, puis chaque site par sa clé dans AGENCE. Pour la décomposition théorique, les lignes groupées retrouvent leur passager par id_groupe avant l'union avec les lignes individuelles. Les deux ensembles sont disjoints. Dans L1, une jointure externe sur le groupe conserve les réservations individuelles.
+
+## Preuves mesurées
+
+L'étape Oracle 05 recharge le fichier à plat depuis les CSV, avant la fusion des doublons. Pour chaque dépendance, elle compte les valeurs du déterminant qui ont plus d'une valeur déterminée (0 violation = la dépendance tient).
+
+| Dépendance testée | Violations | Lecture |
+| --- | --- | --- |
+| id_reservation → toutes les colonnes de l'opération | 0 | clé du fichier |
+| id_passager → nom, prénom, email, téléphone, ville, site, inscription | 0 | à extraire dans PASSAGER |
+| id_trajet → libellé, catégorie, site, début, durée, capacité, prix | 0 | à extraire dans TRAJET |
+| site du trajet → nom et ville de l'agence | 0 | à extraire dans AGENCE |
+| ville du passager ↔ site du passager | 0 et 0 | la ville n'est pas stockée dans PASSAGER |
+| id_groupe → id_passager (identifiants du fichier) | 8 | les 8 groupes « partagés » sont des doublons d'une même personne |
+| id_groupe → id_passager (après fusion) | 0 | la dépendance tient : RG11 |
+| id_trajet, nb_places → montant | 0 | vraie sur ces données (montant = prix × places sur les 275 494 lignes), mais aucune règle ne l'impose : non retenue |
+| id_groupe → date_reservation | 1 576 | les étapes d'un groupe ne sont pas réservées au même instant |
+| nom, prénom → id_passager | 1 996 | des homonymes : le nom n'identifie pas une personne |
+| id_passager, id_trajet → id_reservation | 8 | le couple n'est pas une clé : RG09 |
+
+Les trois dernières lignes montrent pourquoi ces candidats ont été écartés.
+
+| Mesure | Résultat |
+| --- | --- |
+| Place occupée, mêmes données, hors index | 72 Mo à plat, contre 43,3 Mo pour les six tables décomposées |
+| Reconstruction par jointure des tables décomposées | 275 494 lignes retrouvées sur 275 494 |
+| Compteur `places_confirmees` comparé à la somme des réservations | 0 écart sur 342 857 trajets |
 
 ## Dénormalisation du compteur de places
 
