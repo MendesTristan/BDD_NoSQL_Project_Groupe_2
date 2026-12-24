@@ -62,5 +62,50 @@ PROMPT == Dénormalisation assumée : le compteur TRAJET.PLACES_CONFIRMEES est �
 SELECT COUNT(*) AS trajets, COUNT(CASE WHEN t.places_confirmees <> NVL(r.n, 0) THEN 1 END) AS ecarts
 FROM trajet t LEFT JOIN (SELECT id_trajet, SUM(nb_places) AS n FROM reservation WHERE statut = 'CONFIRMEE' GROUP BY id_trajet) r
   ON r.id_trajet = t.id_trajet;
+PROMPT == Gain du compteur : blocs lus (session logical reads) pour connaître les places prises, avec et sans compteur
+-- Chaque lecture est exécutée deux fois ; seule la seconde est mesurée (blocs déjà en cache, plan déjà calculé).
+DECLARE
+  v_trajet NUMBER;
+  PROCEDURE mesurer(p_libelle VARCHAR2, p_sql VARCHAR2) IS
+    v_avant NUMBER; v_apres NUMBER; v_res NUMBER;
+    FUNCTION lus RETURN NUMBER IS v NUMBER;
+    BEGIN
+      SELECT m.value INTO v FROM v$mystat m JOIN v$statname n ON n.statistic# = m.statistic#
+      WHERE n.name = 'session logical reads';
+      RETURN v;
+    END;
+  BEGIN
+    EXECUTE IMMEDIATE p_sql INTO v_res;
+    v_avant := lus;
+    EXECUTE IMMEDIATE p_sql INTO v_res;
+    v_apres := lus;
+    DBMS_OUTPUT.PUT_LINE(RPAD(p_libelle, 66) || ' résultat ' || LPAD(v_res, 5) || LPAD(v_apres - v_avant, 8) || ' blocs');
+  END;
+BEGIN
+  FOR i IN (SELECT 1 FROM user_indexes WHERE index_name = 'IX_RESA_TRAJET_L3') LOOP
+    EXECUTE IMMEDIATE 'DROP INDEX ix_resa_trajet_l3'; END LOOP;
+  -- le trajet qui a le plus de réservations
+  SELECT id_trajet INTO v_trajet FROM (SELECT id_trajet FROM reservation GROUP BY id_trajet ORDER BY COUNT(*) DESC, id_trajet)
+  WHERE ROWNUM = 1;
+  DBMS_OUTPUT.PUT_LINE('Contrôle de capacité d''un trajet (trajet ' || v_trajet || ')');
+  mesurer('  avec le compteur : une ligne de TRAJET lue par sa clé',
+          'SELECT places_confirmees FROM trajet WHERE id_trajet = ' || v_trajet);
+  mesurer('  sans compteur : somme des réservations, sans index sur id_trajet',
+          'SELECT NVL(SUM(nb_places), 0) FROM reservation WHERE statut = ''CONFIRMEE'' AND id_trajet = ' || v_trajet);
+  EXECUTE IMMEDIATE 'CREATE INDEX ix_resa_trajet_l3 ON reservation (id_trajet, statut, nb_places)';
+  mesurer('  sans compteur : somme des réservations, avec un index dédié',
+          'SELECT NVL(SUM(nb_places), 0) FROM reservation WHERE statut = ''CONFIRMEE'' AND id_trajet = ' || v_trajet);
+  EXECUTE IMMEDIATE 'DROP INDEX ix_resa_trajet_l3';
+  DBMS_OUTPUT.PUT_LINE('Recherche : trajets « vacances » de Bordeaux partant le 11/07/2026 avec au moins une place libre');
+  mesurer('  avec le compteur',
+          'SELECT COUNT(*) FROM trajet WHERE id_agence = 3 AND code_categorie = ''vacances'' AND debut >= DATE ''2026-07-11'''
+          || ' AND debut < DATE ''2026-07-12'' AND capacite - places_confirmees >= 1');
+  mesurer('  sans compteur : jointure externe sur la somme des réservations',
+          'SELECT COUNT(*) FROM trajet t LEFT JOIN (SELECT id_trajet, SUM(nb_places) AS n FROM reservation'
+          || ' WHERE statut = ''CONFIRMEE'' GROUP BY id_trajet) r ON r.id_trajet = t.id_trajet'
+          || ' WHERE t.id_agence = 3 AND t.code_categorie = ''vacances'' AND t.debut >= DATE ''2026-07-11'''
+          || ' AND t.debut < DATE ''2026-07-12'' AND t.capacite - NVL(r.n, 0) >= 1');
+END;
+/
 DROP TABLE operation_a_plat PURGE;
 EXIT

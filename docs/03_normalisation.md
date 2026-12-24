@@ -23,6 +23,9 @@ Les flèches indiquent qu'une valeur à gauche détermine une seule valeur à dr
 | ville_passager | id_site_passager |
 | id_site_trajet | ville_trajet |
 | id_groupe renseigné | id_passager |
+| email renseigné | id_passager |
+
+Après la fusion des doublons, l'adresse électronique détermine aussi le passager (0 violation sur le fichier à plat). C'est une seconde clé candidate de PASSAGER, réduite aux passagers qui ont une adresse : les 59 personnes sans adresse en sont exclues. Le modèle L1 la garantit par la contrainte d'unicité `uq_passager_email`, et la clé primaire reste id_passager, toujours renseigné. Dans le fichier à plat, l'adresse n'est pas une clé, puisqu'une personne y apparaît sur plusieurs lignes.
 
 La fermeture de id_reservation contient les 23 colonnes. C'est une clé minimale à un seul attribut. Le couple passager et trajet peut se répéter (RG09). L'adresse électronique est facultative. Le montant est celui de la réservation et aucune règle n'impose de le recalculer à partir du tarif du trajet.
 
@@ -75,6 +78,15 @@ Les trois dernières lignes montrent pourquoi ces candidats ont été écartés.
 TRAJET.places_confirmees mémorise la somme des nb_places des réservations confirmées du trajet, avec zéro en l'absence de confirmation. Le compteur dépend de la clé du trajet mais duplique une information calculable depuis RESERVATION. Sur le jeu fourni, le calcul donne 308 648 places confirmées. La somme des quatre valeurs C9 donne le même total. Le contrôle par trajet retrouve les 23 dépassements de C7.
 
 Le compteur permet de lire la capacité et l'occupation sur une seule ligne lors d'une réservation. Il évite de refaire une agrégation à chaque demande. En contrepartie, L4 devra mettre à jour le compteur dans la transaction de réservation, y compris en cas d'annulation, de modification du nombre de places ou de changement de trajet. Le verrouillage de la ligne du trajet doit précéder le contrôle de capacité. Un échec doit annuler aussi la modification du compteur.
+
+Le gain est mesuré par l'étape Oracle 05 : elle compte les blocs lus (statistique `session logical reads`) pour la même réponse, calculée avec puis sans le compteur. Chaque lecture est exécutée deux fois et seule la seconde est mesurée.
+
+| Lecture | Avec le compteur | Sans compteur |
+| --- | --- | --- |
+| Places prises sur un trajet (le plus réservé : 6 places) | 3 blocs | 1 729 blocs, sans index sur `reservation.id_trajet` ; 7 blocs avec un index dédié |
+| Trajets « vacances » de Bordeaux du 11/07/2026 ayant au moins une place libre (47 trajets) | 3 blocs | 1 780 blocs |
+
+Pour un seul trajet, un index dédié réduirait l'écart à quelques blocs. Ce n'est pas le cas pour la recherche de places libres : sans le compteur, il faut sommer les réservations de tous les trajets candidats. Le compteur permet aussi de verrouiller une seule ligne, celle du trajet, avant de contrôler la capacité (L4). La recherche avec le compteur s'appuie sur l'index `ix_trajet_recherche`, créé en L5 (étape 08). Sur une base où l'étape 08 n'a pas encore tourné, elle lit davantage de blocs.
 
 Après chargement ou après les essais de L4, cette requête doit retourner zéro écart.
 
