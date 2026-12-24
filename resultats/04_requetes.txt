@@ -10,10 +10,9 @@ VILLE         TRAJETS JAMAIS_RESERVES        PCT
 ---------- ---------- --------------- ----------
 Bordeaux       157771           54225       34.4
 Grenoble        75735           25183       33.3
-Paris               0               0
 Rennes         109351           36719       33.6
 
-4 rows selected.
+3 rows selected.
 
 == R02 (HAVING) · Quels passagers ont confirmé au moins 25 réservations ?
 
@@ -80,7 +79,7 @@ Rennes               302         43
 
 3 rows selected.
 
-== R04 (division) · Quels passagers ont confirmé au moins un trajet sur CHACUN des sites ?
+== R04 (division) · Combien de passagers ont confirmé au moins un trajet sur chacun des trois sites et quel pourcentage des passagers représentent-ils ?
 
 PASSAGERS_TROIS_SITES        PCT
 --------------------- ----------
