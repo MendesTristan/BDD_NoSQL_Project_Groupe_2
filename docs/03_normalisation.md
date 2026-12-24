@@ -6,6 +6,23 @@ Le fichier à plat est produit de deux façons, qui donnent les mêmes 275 494 l
 
 Depuis la racine du dépôt, lancer `python 03_normalisation.py` (Python 3.10+, sans dépendance externe). Le script lit directement `donnees/donnees_groupe_02.zip` et produit `donnees/groupe_02/operations_a_plat.csv` en UTF-8. Pour choisir un autre emplacement, utiliser `python 03_normalisation.py --sortie operations_a_plat.csv`.
 
+Le fichier produit fait 58 Mo : il n'est pas versionné (`donnees/groupe_02/` est exclu par `.gitignore`), il se régénère en 6 secondes par la commande ci-dessus. Un extrait est conservé dans [`L3_extrait_operations_a_plat.csv`](L3_extrait_operations_a_plat.csv) :
+
+```csv
+id_reservation,date_reservation,nb_places,montant,statut,id_groupe,id_passager,nom,prenom,email,telephone,date_inscription,id_site_passager,ville_passager,id_trajet,libelle,categorie,id_site_trajet,ville_trajet,debut,duree_minutes,capacite,prix_unitaire
+1,2026-07-08 04:20:32,1,35.00,CONFIRMEE,,12848,Garnier,Lucie,lucie.garnier12848@example.org,0672672030,2021-10-20,3,Bordeaux,1,Trajet week-end 1,week-end,3,Bordeaux,2026-07-09 14:30:00,60,4,35
+2,2026-07-08 08:58:25,1,35.00,ANNULEE,,18585,Bertrand,Karim,karim.bertrand18585@example.org,0609462644,2024-12-20,3,Bordeaux,1,Trajet week-end 1,week-end,3,Bordeaux,2026-07-09 14:30:00,60,4,35
+267763,2025-02-06 10:58:09,1,31.00,CONFIRMEE,G00001,11449,Dubois,Camille,camille.dubois11449@example.org,0631240286,2022-11-26,4,Grenoble,116889,Trajet domicile-travail 116889,domicile-travail,4,Grenoble,2025-03-09 14:15:00,120,2,31
+267764,2025-02-06 10:58:09,1,44.00,CONFIRMEE,G00001,11449,Dubois,Camille,camille.dubois11449@example.org,0631240286,2022-11-26,4,Grenoble,24389,Trajet vacances 24389,vacances,2,Rennes,2026-10-09 21:15:00,60,2,44
+```
+
+L'extrait montre la redondance du fichier à plat :
+- les deux premières lignes répètent toutes les colonnes du trajet 1, pour deux passagers différents ; la seconde réservation est annulée ;
+- les deux dernières lignes forment l'opération groupée G00001 et répètent toutes les données de Camille Dubois ;
+- ce groupe engage deux sites : son passager est rattaché à Grenoble, et ses étapes partent de Grenoble puis de Rennes.
+
+Une correction du nom ou du prix devrait être recopiée sur chacune de ces lignes : c'est l'anomalie de mise à jour que la décomposition supprime.
+
 Une ligne représente une réservation valide, confirmée ou annulée. Les 275 798 lignes sources donnent 275 494 lignes à plat et 304 rejets tracés par L2 (152 trajets introuvables, 80 montants négatifs, 72 dates après le départ). Les 23 trajets déjà en sur-réservation sont conservés. Le fichier couvre 20 270 personnes et 226 730 trajets réservés sur les 342 857 trajets du catalogue. Le catalogue complet reste nécessaire pour R01.
 
 Comme en L2, les adresses sont mises en minuscules sans espaces. Pour chaque adresse renseignée, le plus petit identifiant fournit les données du passager. Les 59 personnes sans adresse restent distinctes. Les 60 identifiants fusionnés sont conservés dans PASSAGER_ALIAS. La ville du passager indique son rattachement. Celle du trajet détermine le site de la réservation.

@@ -1,0 +1,5 @@
+id_reservation,date_reservation,nb_places,montant,statut,id_groupe,id_passager,nom,prenom,email,telephone,date_inscription,id_site_passager,ville_passager,id_trajet,libelle,categorie,id_site_trajet,ville_trajet,debut,duree_minutes,capacite,prix_unitaire
+1,2026-07-08 04:20:32,1,35.00,CONFIRMEE,,12848,Garnier,Lucie,lucie.garnier12848@example.org,0672672030,2021-10-20,3,Bordeaux,1,Trajet week-end 1,week-end,3,Bordeaux,2026-07-09 14:30:00,60,4,35
+2,2026-07-08 08:58:25,1,35.00,ANNULEE,,18585,Bertrand,Karim,karim.bertrand18585@example.org,0609462644,2024-12-20,3,Bordeaux,1,Trajet week-end 1,week-end,3,Bordeaux,2026-07-09 14:30:00,60,4,35
+267763,2025-02-06 10:58:09,1,31.00,CONFIRMEE,G00001,11449,Dubois,Camille,camille.dubois11449@example.org,0631240286,2022-11-26,4,Grenoble,116889,Trajet domicile-travail 116889,domicile-travail,4,Grenoble,2025-03-09 14:15:00,120,2,31
+267764,2025-02-06 10:58:09,1,44.00,CONFIRMEE,G00001,11449,Dubois,Camille,camille.dubois11449@example.org,0631240286,2022-11-26,4,Grenoble,24389,Trajet vacances 24389,vacances,2,Rennes,2026-10-09 21:15:00,60,2,44
