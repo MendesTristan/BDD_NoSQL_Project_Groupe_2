@@ -10,6 +10,7 @@ SELECT a.ville, COUNT(DISTINCT t.id_trajet) AS trajets,
 FROM agence a
 LEFT JOIN trajet t      ON t.id_agence = a.id_agence
 LEFT JOIN reservation r ON r.id_trajet = t.id_trajet
+WHERE a.role = 'site'
 GROUP BY a.ville ORDER BY a.ville;
 
 PROMPT == R02 (HAVING) · Quels passagers ont confirmé au moins 25 réservations ?
@@ -26,7 +27,7 @@ WHERE t.debut >= DATE '2026-07-01' AND t.debut < DATE '2026-08-01'
   AND t.prix_unitaire > 1.7 * (SELECT AVG(t2.prix_unitaire) FROM trajet t2 WHERE t2.id_agence = t.id_agence)
 GROUP BY a.ville ORDER BY a.ville;
 
-PROMPT == R04 (division) · Quels passagers ont confirmé au moins un trajet sur CHACUN des sites ?
+PROMPT == R04 (division) · Combien de passagers ont confirmé au moins un trajet sur chacun des trois sites et quel pourcentage des passagers représentent-ils ?
 WITH requis AS (SELECT id_agence FROM agence WHERE role = 'site'),
      fait   AS (SELECT DISTINCT r.id_passager, t.id_agence
                 FROM reservation r JOIN trajet t ON t.id_trajet = r.id_trajet WHERE r.statut = 'CONFIRMEE'),
