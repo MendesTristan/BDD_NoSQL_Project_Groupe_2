@@ -1,0 +1,454 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+
+Table created.
+
+
+1 row created.
+
+
+1 row created.
+
+
+1 row created.
+
+
+Commit complete.
+
+
+Procedure created.
+
+
+################ AVANT : aucun index secondaire, aucune vue matérialisée
+
+INDEX_NAME             TABLE_NAME
+---------------------- --------------
+PK_RESERVATION         RESERVATION
+PK_TRAJET              TRAJET
+
+2 rows selected.
+
+
+PL/SQL procedure successfully completed.
+
+== Q1 AVANT · historique d'un passager : RESERVATION est lue en entier faute d'index sur id_passager
+
+
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL_ID  22zyadj3y76ta, child number 0
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q1_AVANT */
+r.id_reservation, r.date_reservation, r.statut, r.montant,
+t.libelle, t.debut, a.ville FROM reservation r JOIN trajet t ON
+t.id_trajet = r.id_trajet JOIN agence a ON a.id_agence = t.id_agence
+WHERE r.id_passager = 4822 ORDER BY t.debut DESC
+
+Plan hash value: 3255079200
+
+----------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                      | Name             | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+----------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT               |                  |      1 |        |     34 |00:00:00.01 |    1795 |       |       |          |
+|   1 |  SORT ORDER BY                 |                  |      1 |     14 |     34 |00:00:00.01 |    1795 |  4096 |  4096 | 4096  (0)|
+|*  2 |   HASH JOIN                    |                  |      1 |     14 |     34 |00:00:00.01 |    1795 |   952K|   952K|  773K (0)|
+|   3 |    NESTED LOOPS                |                  |      1 |     14 |     34 |00:00:00.01 |    1789 |       |       |          |
+|   4 |     NESTED LOOPS               |                  |      1 |     14 |     34 |00:00:00.01 |    1755 |       |       |          |
+|*  5 |      TABLE ACCESS FULL         | RESERVATION      |      1 |     14 |     34 |00:00:00.01 |    1719 |       |       |          |
+|*  6 |      INDEX UNIQUE SCAN         | PK_TRAJET        |     34 |      1 |     34 |00:00:00.01 |      36 |       |       |          |
+|   7 |     TABLE ACCESS BY INDEX ROWID| TRAJET           |     34 |      1 |     34 |00:00:00.01 |      34 |       |       |          |
+|   8 |    VIEW                        | index$_join$_004 |      1 |      4 |      3 |00:00:00.01 |       6 |       |       |          |
+|*  9 |     HASH JOIN                  |                  |      1 |        |      3 |00:00:00.01 |       6 |  1573K|  1573K|  872K (0)|
+|* 10 |      INDEX FAST FULL SCAN      | PK_AGENCE        |      1 |      4 |      3 |00:00:00.01 |       3 |       |       |          |
+|  11 |      INDEX FAST FULL SCAN      | UQ_AGENCE_VILLE  |      1 |      4 |      4 |00:00:00.01 |       3 |       |       |          |
+----------------------------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   2 - access("A"."ID_AGENCE"="T"."ID_AGENCE")
+   5 - filter("R"."ID_PASSAGER"=4822)
+   6 - access("T"."ID_TRAJET"="R"."ID_TRAJET")
+   9 - access(ROWID=ROWID)
+  10 - filter("A"."ID_AGENCE"<>1)
+
+Note
+-----
+   - this is an adaptive plan
+
+== Q2 AVANT · recherche de trajets : TRAJET (342 857 lignes) est lue en entier pour une vingtaine de trajets
+
+
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL_ID  a6nx46qfhws8m, child number 0
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q2_AVANT */ t.id_trajet,
+t.libelle, t.debut, t.prix_unitaire,        t.capacite -
+t.places_confirmees AS places_libres FROM trajet t WHERE t.id_agence =
+3 AND t.code_categorie = 'vacances'   AND t.debut >= DATE '2026-08-13'
+AND t.debut < DATE '2026-08-14'   AND t.capacite - t.places_confirmees
+>= 1 ORDER BY t.debut FETCH FIRST 20 ROWS ONLY
+
+Plan hash value: 85703507
+
+-----------------------------------------------------------------------------------------------------------------------
+| Id  | Operation               | Name   | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-----------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT        |        |      1 |        |     20 |00:00:00.03 |    3359 |       |       |          |
+|*  1 |  COUNT STOPKEY          |        |      1 |        |     20 |00:00:00.03 |    3359 |       |       |          |
+|   2 |   VIEW                  |        |      1 |     10 |     20 |00:00:00.03 |    3359 |       |       |          |
+|*  3 |    SORT ORDER BY STOPKEY|        |      1 |     10 |     20 |00:00:00.03 |    3359 |  4096 |  4096 | 4096  (0)|
+|*  4 |     TABLE ACCESS FULL   | TRAJET |      1 |     10 |     70 |00:00:00.01 |    3359 |       |       |          |
+-----------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   1 - filter(ROWNUM<=20)
+   3 - filter(ROWNUM<=20)
+   4 - filter(("T"."DEBUT">=TO_DATE(' 2026-08-13 00:00:00', 'syyyy-mm-dd hh24:mi:ss') AND
+              "T"."CODE_CATEGORIE"='vacances' AND "T"."ID_AGENCE"=3 AND "T"."CAPACITE"-"T"."PLACES_CONFIRMEES">=1 AND
+              "T"."DEBUT"<TO_DATE(' 2026-08-14 00:00:00', 'syyyy-mm-dd hh24:mi:ss')))
+
+SQL_ID  a6nx46qfhws8m, child number 1
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q2_AVANT */ t.id_trajet,
+t.libelle, t.debut, t.prix_unitaire,        t.capacite -
+t.places_confirmees AS places_libres FROM trajet t WHERE t.id_agence =
+3 AND t.code_categorie = 'vacances'   AND t.debut >= DATE '2026-08-13'
+AND t.debut < DATE '2026-08-14'   AND t.capacite - t.places_confirmees
+>= 1 ORDER BY t.debut FETCH FIRST 20 ROWS ONLY
+
+Plan hash value: 85703507
+
+-----------------------------------------------------------------------------------------------------------------------
+| Id  | Operation               | Name   | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-----------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT        |        |      1 |        |     20 |00:00:00.02 |    3359 |       |       |          |
+|*  1 |  COUNT STOPKEY          |        |      1 |        |     20 |00:00:00.02 |    3359 |       |       |          |
+|   2 |   VIEW                  |        |      1 |     70 |     20 |00:00:00.02 |    3359 |       |       |          |
+|*  3 |    SORT ORDER BY STOPKEY|        |      1 |     70 |     20 |00:00:00.02 |    3359 |  4096 |  4096 | 4096  (0)|
+|*  4 |     TABLE ACCESS FULL   | TRAJET |      1 |     70 |     70 |00:00:00.01 |    3359 |       |       |          |
+-----------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   1 - filter(ROWNUM<=20)
+   3 - filter(ROWNUM<=20)
+   4 - filter(("T"."DEBUT">=TO_DATE(' 2026-08-13 00:00:00', 'syyyy-mm-dd hh24:mi:ss') AND
+              "T"."CODE_CATEGORIE"='vacances' AND "T"."ID_AGENCE"=3 AND "T"."CAPACITE"-"T"."PLACES_CONFIRMEES">=1 AND
+              "T"."DEBUT"<TO_DATE(' 2026-08-14 00:00:00', 'syyyy-mm-dd hh24:mi:ss')))
+
+Note
+-----
+   - statistics feedback used for this statement
+
+== Q3 AVANT · tableau de bord : les deux grandes tables sont lues et jointes à chaque affichage
+
+
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL_ID  35um5hjmfp6pg, child number 0
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q3_AVANT */ a.ville,
+TRUNC(t.debut, 'MM') AS mois,        COUNT(*) AS reservations,
+SUM(r.nb_places) AS places, SUM(r.montant) AS ca FROM reservation r
+JOIN trajet t ON t.id_trajet = r.id_trajet JOIN agence a ON a.id_agence
+= t.id_agence WHERE r.statut = 'CONFIRMEE' AND TRUNC(t.debut, 'MM') IN
+(DATE '2026-07-01', DATE '2026-08-01') GROUP BY a.ville, TRUNC(t.debut,
+'MM') ORDER BY a.ville, mois
+
+Plan hash value: 1914548129
+
+------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                  | Name             | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT           |                  |      1 |        |      6 |00:00:00.15 |    5084 |       |       |          |
+|   1 |  SORT ORDER BY             |                  |      1 |    286 |      6 |00:00:00.15 |    5084 |  2048 |  2048 | 2048  (0)|
+|   2 |   HASH GROUP BY            |                  |      1 |    286 |      6 |00:00:00.15 |    5084 |   960K|   960K|          |
+|*  3 |    HASH JOIN               |                  |      1 |   7951 |  21706 |00:00:00.13 |    5084 |  2933K|  1806K| 2737K (0)|
+|*  4 |     HASH JOIN              |                  |      1 |   6823 |  29209 |00:00:00.09 |    3365 |  1695K|  1695K| 1037K (0)|
+|   5 |      VIEW                  | index$_join$_004 |      1 |      4 |      3 |00:00:00.01 |       6 |       |       |          |
+|*  6 |       HASH JOIN            |                  |      1 |        |      3 |00:00:00.01 |       6 |  1573K|  1573K|  889K (0)|
+|*  7 |        INDEX FAST FULL SCAN| PK_AGENCE        |      1 |      4 |      3 |00:00:00.01 |       3 |       |       |          |
+|   8 |        INDEX FAST FULL SCAN| UQ_AGENCE_VILLE  |      1 |      4 |      4 |00:00:00.01 |       3 |       |       |          |
+|*  9 |      TABLE ACCESS FULL     | TRAJET           |      1 |   6823 |  29209 |00:00:00.09 |    3359 |       |       |          |
+|* 10 |     TABLE ACCESS FULL      | RESERVATION      |      1 |    253K|    253K|00:00:00.02 |    1719 |       |       |          |
+------------------------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   3 - access("T"."ID_TRAJET"="R"."ID_TRAJET")
+   4 - access("A"."ID_AGENCE"="T"."ID_AGENCE")
+   6 - access(ROWID=ROWID)
+   7 - filter("A"."ID_AGENCE"<>1)
+   9 - filter((TRUNC(INTERNAL_FUNCTION("T"."DEBUT"),'fmmm')=TO_DATE(' 2026-07-01 00:00:00', 'syyyy-mm-dd hh24:mi:ss') OR
+              TRUNC(INTERNAL_FUNCTION("T"."DEBUT"),'fmmm')=TO_DATE(' 2026-08-01 00:00:00', 'syyyy-mm-dd hh24:mi:ss')))
+  10 - filter("R"."STATUT"='CONFIRMEE')
+
+SQL_ID  35um5hjmfp6pg, child number 1
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q3_AVANT */ a.ville,
+TRUNC(t.debut, 'MM') AS mois,        COUNT(*) AS reservations,
+SUM(r.nb_places) AS places, SUM(r.montant) AS ca FROM reservation r
+JOIN trajet t ON t.id_trajet = r.id_trajet JOIN agence a ON a.id_agence
+= t.id_agence WHERE r.statut = 'CONFIRMEE' AND TRUNC(t.debut, 'MM') IN
+(DATE '2026-07-01', DATE '2026-08-01') GROUP BY a.ville, TRUNC(t.debut,
+'MM') ORDER BY a.ville, mois
+
+Plan hash value: 1879330515
+
+-----------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                 | Name             | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-----------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT          |                  |      1 |        |      6 |00:00:00.24 |    5084 |       |       |          |
+|   1 |  SORT ORDER BY            |                  |      1 |   5259 |      6 |00:00:00.24 |    5084 |  2048 |  2048 | 2048  (0)|
+|   2 |   HASH GROUP BY           |                  |      1 |   5259 |      6 |00:00:00.24 |    5084 |   960K|   960K|          |
+|*  3 |    HASH JOIN              |                  |      1 |  34040 |  21706 |00:00:00.23 |    5084 |  1695K|  1695K| 1029K (0)|
+|   4 |     VIEW                  | index$_join$_004 |      1 |      4 |      3 |00:00:00.01 |       6 |       |       |          |
+|*  5 |      HASH JOIN            |                  |      1 |        |      3 |00:00:00.01 |       6 |  1573K|  1573K|  912K (0)|
+|*  6 |       INDEX FAST FULL SCAN| PK_AGENCE        |      1 |      4 |      3 |00:00:00.01 |       3 |       |       |          |
+|   7 |       INDEX FAST FULL SCAN| UQ_AGENCE_VILLE  |      1 |      4 |      4 |00:00:00.01 |       3 |       |       |          |
+|*  8 |     HASH JOIN             |                  |      1 |  34040 |  21706 |00:00:00.22 |    5078 |  2945K|  2050K| 2745K (0)|
+|*  9 |      TABLE ACCESS FULL    | TRAJET           |      1 |  29209 |  29209 |00:00:00.09 |    3359 |       |       |          |
+|* 10 |      TABLE ACCESS FULL    | RESERVATION      |      1 |    253K|    253K|00:00:00.02 |    1719 |       |       |          |
+-----------------------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   3 - access("A"."ID_AGENCE"="T"."ID_AGENCE")
+   5 - access(ROWID=ROWID)
+   6 - filter("A"."ID_AGENCE"<>1)
+   8 - access("T"."ID_TRAJET"="R"."ID_TRAJET")
+   9 - filter((TRUNC(INTERNAL_FUNCTION("T"."DEBUT"),'fmmm')=TO_DATE(' 2026-07-01 00:00:00', 'syyyy-mm-dd hh24:mi:ss') OR
+              TRUNC(INTERNAL_FUNCTION("T"."DEBUT"),'fmmm')=TO_DATE(' 2026-08-01 00:00:00', 'syyyy-mm-dd hh24:mi:ss')))
+  10 - filter("R"."STATUT"='CONFIRMEE')
+
+Note
+-----
+   - statistics feedback used for this statement
+
+
+################ OPTIMISATION
+== Q1 : index sur la clé étrangère RESERVATION.id_passager
+
+Index created.
+
+== Q2 : index composé dans l'ordre des critères de recherche (égalités puis intervalle de dates)
+
+Index created.
+
+== Q3 : vue matérialisée agrégée par site, mois et statut, utilisée par réécriture de requête
+
+Materialized view created.
+
+
+PL/SQL procedure successfully completed.
+
+
+MVIEW_NAME         R REFRESH_M REFRESH_ STALENESS
+------------------ - --------- -------- -------------------
+MV_ACTIVITE_MOIS   Y DEMAND    COMPLETE FRESH
+
+1 row selected.
+
+
+LIGNES_VUE
+----------
+       144
+
+1 row selected.
+
+
+################ APRÈS
+
+PL/SQL procedure successfully completed.
+
+== Q1 APRÈS · parcours de l'index IX_RESA_PASSAGER, puis accès aux seules lignes du passager
+
+
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL_ID  dq0p5z473jch6, child number 0
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q1_APRES */
+r.id_reservation, r.date_reservation, r.statut, r.montant,
+t.libelle, t.debut, a.ville FROM reservation r JOIN trajet t ON
+t.id_trajet = r.id_trajet JOIN agence a ON a.id_agence = t.id_agence
+WHERE r.id_passager = 4822 ORDER BY t.debut DESC
+
+Plan hash value: 1200242346
+
+-------------------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                               | Name             | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-------------------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                        |                  |      1 |        |     34 |00:00:00.01 |     110 |       |       |          |
+|   1 |  SORT ORDER BY                          |                  |      1 |     14 |     34 |00:00:00.01 |     110 |  4096 |  4096 | 4096  (0)|
+|*  2 |   HASH JOIN                             |                  |      1 |     14 |     34 |00:00:00.01 |     110 |   952K|   952K|  724K (0)|
+|   3 |    NESTED LOOPS                         |                  |      1 |     14 |     34 |00:00:00.01 |     104 |       |       |          |
+|   4 |     NESTED LOOPS                        |                  |      1 |     14 |     34 |00:00:00.01 |      70 |       |       |          |
+|   5 |      TABLE ACCESS BY INDEX ROWID BATCHED| RESERVATION      |      1 |     14 |     34 |00:00:00.01 |      34 |       |       |          |
+|*  6 |       INDEX RANGE SCAN                  | IX_RESA_PASSAGER |      1 |     14 |     34 |00:00:00.01 |       3 |       |       |          |
+|*  7 |      INDEX UNIQUE SCAN                  | PK_TRAJET        |     34 |      1 |     34 |00:00:00.01 |      36 |       |       |          |
+|   8 |     TABLE ACCESS BY INDEX ROWID         | TRAJET           |     34 |      1 |     34 |00:00:00.01 |      34 |       |       |          |
+|   9 |    VIEW                                 | index$_join$_004 |      1 |      4 |      3 |00:00:00.01 |       6 |       |       |          |
+|* 10 |     HASH JOIN                           |                  |      1 |        |      3 |00:00:00.01 |       6 |  1573K|  1573K|  858K (0)|
+|* 11 |      INDEX FAST FULL SCAN               | PK_AGENCE        |      1 |      4 |      3 |00:00:00.01 |       3 |       |       |          |
+|  12 |      INDEX FAST FULL SCAN               | UQ_AGENCE_VILLE  |      1 |      4 |      4 |00:00:00.01 |       3 |       |       |          |
+-------------------------------------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   2 - access("A"."ID_AGENCE"="T"."ID_AGENCE")
+   6 - access("R"."ID_PASSAGER"=4822)
+   7 - access("T"."ID_TRAJET"="R"."ID_TRAJET")
+  10 - access(ROWID=ROWID)
+  11 - filter("A"."ID_AGENCE"<>1)
+
+Note
+-----
+   - this is an adaptive plan
+
+== Q2 APRÈS · parcours d'intervalle de IX_TRAJET_RECHERCHE sur un seul jour
+
+
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL_ID  4j5sw892abmz1, child number 0
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q2_APRES */ t.id_trajet,
+t.libelle, t.debut, t.prix_unitaire,        t.capacite -
+t.places_confirmees AS places_libres FROM trajet t WHERE t.id_agence =
+3 AND t.code_categorie = 'vacances'   AND t.debut >= DATE '2026-08-13'
+AND t.debut < DATE '2026-08-14'   AND t.capacite - t.places_confirmees
+>= 1 ORDER BY t.debut FETCH FIRST 20 ROWS ONLY
+
+Plan hash value: 1973812976
+
+---------------------------------------------------------------------------------------------------------------
+| Id  | Operation                     | Name                | Starts | E-Rows | A-Rows |   A-Time   | Buffers |
+---------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT              |                     |      1 |        |     20 |00:00:00.01 |      44 |
+|*  1 |  COUNT STOPKEY                |                     |      1 |        |     20 |00:00:00.01 |      44 |
+|   2 |   VIEW                        |                     |      1 |     10 |     20 |00:00:00.01 |      44 |
+|*  3 |    TABLE ACCESS BY INDEX ROWID| TRAJET              |      1 |     10 |     20 |00:00:00.01 |      44 |
+|*  4 |     INDEX RANGE SCAN          | IX_TRAJET_RECHERCHE |      1 |     40 |     22 |00:00:00.01 |      22 |
+---------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   1 - filter(ROWNUM<=20)
+   3 - filter("T"."CAPACITE"-"T"."PLACES_CONFIRMEES">=1)
+   4 - access("T"."ID_AGENCE"=3 AND "T"."CODE_CATEGORIE"='vacances' AND "T"."DEBUT">=TO_DATE('
+              2026-08-13 00:00:00', 'syyyy-mm-dd hh24:mi:ss') AND "T"."DEBUT"<TO_DATE(' 2026-08-14 00:00:00',
+              'syyyy-mm-dd hh24:mi:ss'))
+
+== Q3 APRÈS · la requête, inchangée, est réécrite sur MV_ACTIVITE_MOIS (MAT_VIEW REWRITE ACCESS)
+
+
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+SQL_ID  215177g0tzrn6, child number 0
+-------------------------------------
+SELECT /*+ gather_plan_statistics */ /* L5_Q3_APRES */ a.ville,
+TRUNC(t.debut, 'MM') AS mois,        COUNT(*) AS reservations,
+SUM(r.nb_places) AS places, SUM(r.montant) AS ca FROM reservation r
+JOIN trajet t ON t.id_trajet = r.id_trajet JOIN agence a ON a.id_agence
+= t.id_agence WHERE r.statut = 'CONFIRMEE' AND TRUNC(t.debut, 'MM') IN
+(DATE '2026-07-01', DATE '2026-08-01') GROUP BY a.ville, TRUNC(t.debut,
+'MM') ORDER BY a.ville, mois
+
+Plan hash value: 1219877279
+
+---------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                     | Name             | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+---------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT              |                  |      1 |        |      6 |00:00:00.01 |       2 |       |       |          |
+|   1 |  SORT GROUP BY                |                  |      1 |      5 |      6 |00:00:00.01 |       2 |  2048 |  2048 | 2048  (0)|
+|*  2 |   MAT_VIEW REWRITE ACCESS FULL| MV_ACTIVITE_MOIS |      1 |      6 |      6 |00:00:00.01 |       2 |       |       |          |
+---------------------------------------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   2 - filter(("MV_ACTIVITE_MOIS"."STATUT"='CONFIRMEE' AND INTERNAL_FUNCTION("MV_ACTIVITE_MOIS"."MOIS")))
+
+
+################ BILAN · blocs lus (session logical reads, seconde exécution)
+
+REQU LIBELLE                                                                    LIGNES BLOCS_AVANT BLOCS_APRES     GAIN_X
+---- ---------------------------------------------------------------------- ---------- ----------- ----------- ----------
+Q1   Historique des réservations d'un passager (page « Mes réservations »)          34        1795         110       16.3
+Q2   Recherche des trajets « vacances » de Bordeaux avec une place libre, l         20        3369          44       76.6
+Q3   Tableau de bord : chiffre d'affaires et places vendues par site, juill          6        5092           2       2546
+
+3 rows selected.
+
+== Mêmes résultats avant et après (nombre de lignes renvoyées)
+
+REQU VERSIONS_RESULTAT     LIGNES
+---- ----------------- ----------
+Q1                   1         34
+Q2                   1         20
+Q3                   1          6
+
+3 rows selected.
+
+
+################ Résultat de Q3 (tableau de bord de l'été 2026)
+
+VILLE      MOIS    RESERVATIONS     PLACES         CA
+---------- ------- ------------ ---------- ----------
+Bordeaux   2026-07         4815       5806     144331
+Bordeaux   2026-08         4934       6020     151837
+Grenoble   2026-07         2476       2993      75187
+Grenoble   2026-08         2507       3044      75561
+Rennes     2026-07         3534       4271     108069
+Rennes     2026-08         3440       4181     104475
+
+6 rows selected.
+
+
+################ Rafraîchissement nocturne (tâche planifiée en production), durée mesurée
+
+PL/SQL procedure successfully completed.
+
+Elapsed: 00:00:00.31
+
+MVIEW_NAME         STALENESS           RAFRAICHIE
+------------------ ------------------- ----------------
+MV_ACTIVITE_MOIS   FRESH               2026-12-25 18:10
+
+1 row selected.
+
+
+Procedure dropped.
+

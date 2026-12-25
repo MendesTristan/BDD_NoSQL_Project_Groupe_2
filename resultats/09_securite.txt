@@ -1,0 +1,233 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+################ 1. Vues de restriction (minimisation des données personnelles)
+== Agent de site : les réservations avec le nom du passager, sans courriel, téléphone ni date d'inscription
+
+View created.
+
+== Analyste du siège : activité agrégée par site, mois, catégorie et statut ; aucune donnée personnelle
+
+View created.
+
+################ 2. Rôles : chaque rôle ne reçoit qu'une vue, jamais une table
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+GRANTEE                TABLE_NAME             PRIVILEGE
+---------------------- ---------------------- ----------
+COVOIT_ROLE_AGENT      V_RESERVATION_AGENT    SELECT
+COVOIT_ROLE_ANALYSTE   V_ACTIVITE_SITE        SELECT
+
+2 rows selected.
+
+
+COMPTE                 GRANTED_ROLE
+---------------------- ----------------------
+COVOIT_AGENT_GRENOBLE  COVOIT_ROLE_AGENT
+COVOIT_AGENT_RENNES    COVOIT_ROLE_AGENT
+COVOIT_ANALYSTE        COVOIT_ROLE_ANALYSTE
+
+3 rows selected.
+
+################ 3. Sécurité par ligne (VPD) : un agent ne voit que les réservations des trajets de son site
+
+Function created.
+
+
+PL/SQL procedure successfully completed.
+
+
+OBJECT_NAME          POLICY_NAME            FUNCTION     SEL ENA
+-------------------- ---------------------- ------------ --- ---
+V_RESERVATION_AGENT  POL_SITE_AGENT         FN_RLS_SITE  YES YES
+
+1 row selected.
+
+################ 4. Audit unifié : toute lecture de données personnelles par un compte applicatif est tracée
+
+Audit policy created.
+
+
+Audit succeeded.
+
+
+POLICY_NAME            ENABLED_OP ENTITY_NAME            SUC FAI
+---------------------- ---------- ---------------------- --- ---
+AUD_LECTURE_PASSAGER   BY USER    COVOIT_AGENT_GRENOBLE  YES YES
+AUD_LECTURE_PASSAGER   BY USER    COVOIT_AGENT_RENNES    YES YES
+AUD_LECTURE_PASSAGER   BY USER    COVOIT_ANALYSTE        YES YES
+
+3 rows selected.
+
+
+
+
+
+1 row selected.
+
+################ 5. Preuves : ce que voit (et ne voit pas) chaque compte
+
+======== COVOIT (propriétaire, siège) : toutes les réservations des trois sites
+
+SITE       RESERVATIONS
+---------- ------------
+Bordeaux         125351
+Grenoble          61983
+Rennes            88160
+
+3 rows selected.
+
+
+RESA_PASSAGER_4822      SITES
+------------------ ----------
+                34          3
+
+1 row selected.
+
+
+======== COVOIT_AGENT_RENNES
+
+COMPTE
+----------------------
+COVOIT_AGENT_RENNES
+
+1 row selected.
+
+-- voit : les seules réservations de Rennes
+
+SITE       RESERVATIONS
+---------- ------------
+Rennes            88160
+
+1 row selected.
+
+-- le passager 4822 a réservé sur trois sites ; l'agent de Rennes ne voit que ses trajets de Rennes
+
+ID_RESERVATION SITE       LIBELLE                    NOM            PRENOM       STATUT
+-------------- ---------- -------------------------- -------------- ------------ ----------
+         15948 Rennes     Trajet week-end 20328      Henry          Adam         CONFIRMEE
+        239197 Rennes     Trajet week-end 306255     Henry          Adam         CONFIRMEE
+        272183 Rennes     Trajet week-end 249607     Henry          Adam         CONFIRMEE
+
+3 rows selected.
+
+-- ne voit pas : le courriel (absent de la vue) -> ORA-00904 attendu
+SELECT email FROM covoit.v_reservation_agent WHERE ROWNUM = 1
+       *
+ERROR at line 1:
+ORA-00904: "EMAIL": invalid identifier
+Help: https://docs.oracle.com/error-help/db/ora-00904/
+
+
+-- ne voit pas : la table PASSAGER -> ORA-00942 attendu
+SELECT COUNT(*) FROM covoit.passager
+                            *
+ERROR at line 1:
+ORA-00942: table or view "COVOIT"."PASSAGER" does not exist
+Help: https://docs.oracle.com/error-help/db/ora-00942/
+
+
+-- ne voit pas : la vue de l'analyste -> ORA-00942 attendu
+SELECT COUNT(*) FROM covoit.v_activite_site
+                            *
+ERROR at line 1:
+ORA-00942: table or view "COVOIT"."V_ACTIVITE_SITE" does not exist
+Help: https://docs.oracle.com/error-help/db/ora-00942/
+
+
+
+======== COVOIT_AGENT_GRENOBLE
+-- voit : les seules réservations de Grenoble
+
+SITE       RESERVATIONS
+---------- ------------
+Grenoble          61983
+
+1 row selected.
+
+
+RESA_PASSAGER_4822
+------------------
+                29
+
+1 row selected.
+
+-- ne voit pas : une réservation d'un autre site, même désignée par son identifiant (réservation de Rennes ci-dessus)
+
+LIGNES_VUES
+-----------
+          0
+
+1 row selected.
+
+-- ne peut pas modifier : SELECT seulement -> ORA-41900 attendu
+UPDATE covoit.v_reservation_agent SET statut = 'ANNULEE' WHERE ROWNUM = 1
+              *
+ERROR at line 1:
+ORA-41900: missing UPDATE privilege on "COVOIT"."V_RESERVATION_AGENT"
+Help: https://docs.oracle.com/error-help/db/ora-41900/
+
+
+
+======== COVOIT_ANALYSTE
+-- voit : l'activité agrégée (été 2026, catégorie vacances, réservations confirmées)
+
+SITE       MOIS    CATEGORIE        RESERVATIONS     PLACES   MONTANT
+---------- ------- ---------------- ------------ ---------- ---------
+Bordeaux   2026-07 vacances                 1149       1379  34080.00
+Bordeaux   2026-08 vacances                 1205       1453  37264.00
+Grenoble   2026-07 vacances                  617        727  18684.00
+Grenoble   2026-08 vacances                  662        812  20195.00
+Rennes     2026-07 vacances                  931       1139  29134.00
+Rennes     2026-08 vacances                  845       1017  25618.00
+
+6 rows selected.
+
+-- ne voit pas : les réservations nominatives -> ORA-00942 attendu
+SELECT COUNT(*) FROM covoit.v_reservation_agent
+                            *
+ERROR at line 1:
+ORA-00942: table or view "COVOIT"."V_RESERVATION_AGENT" does not exist
+Help: https://docs.oracle.com/error-help/db/ora-00942/
+
+
+-- ne voit pas : la table PASSAGER -> ORA-00942 attendu
+SELECT COUNT(*) FROM covoit.passager
+                            *
+ERROR at line 1:
+ORA-00942: table or view "COVOIT"."PASSAGER" does not exist
+Help: https://docs.oracle.com/error-help/db/ora-00942/
+
+
+
+======== Retour sous COVOIT : la trace d'audit de cette démonstration
+
+Session altered.
+
+
+Session altered.
+
+
+DBUSERNAME             ACTION_N OBJECT_NAME          RETURN_CODE   LECTURES
+---------------------- -------- -------------------- ----------- ----------
+COVOIT_AGENT_GRENOBLE  SELECT   PASSAGER                       0          4
+COVOIT_AGENT_GRENOBLE  SELECT   V_RESERVATION_AGENT            0          4
+COVOIT_AGENT_RENNES    SELECT   PASSAGER                       0          2
+COVOIT_AGENT_RENNES    SELECT   PASSAGER                    2004          1
+COVOIT_AGENT_RENNES    SELECT   V_RESERVATION_AGENT            0          2
+COVOIT_ANALYSTE        SELECT   PASSAGER                    2004          2
+COVOIT_ANALYSTE        SELECT   V_RESERVATION_AGENT         2004          1
+
+7 rows selected.
+

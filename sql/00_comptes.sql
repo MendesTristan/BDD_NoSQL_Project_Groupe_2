@@ -7,6 +7,11 @@ WHENEVER SQLERROR EXIT FAILURE
 BEGIN
   -- politiques d'audit d'une exécution précédente
   FOR p IN (SELECT DISTINCT policy_name FROM audit_unified_policies WHERE policy_name = 'AUD_LECTURE_PASSAGER') LOOP
+    -- une politique activée BY <compte> se désactive compte par compte
+    FOR e IN (SELECT entity_name FROM audit_unified_enabled_policies
+              WHERE policy_name = p.policy_name AND enabled_option = 'BY USER') LOOP
+      EXECUTE IMMEDIATE 'NOAUDIT POLICY ' || p.policy_name || ' BY "' || e.entity_name || '"';
+    END LOOP;
     BEGIN EXECUTE IMMEDIATE 'NOAUDIT POLICY ' || p.policy_name; EXCEPTION WHEN OTHERS THEN NULL; END;
     EXECUTE IMMEDIATE 'DROP AUDIT POLICY ' || p.policy_name;
   END LOOP;
@@ -32,6 +37,10 @@ GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE SEQUENCE, CREATE PROCEDU
 GRANT SELECT_CATALOG_ROLE TO covoit;
 -- sécurité par ligne (L5)
 GRANT EXECUTE ON sys.dbms_rls TO covoit;
+-- réécriture des requêtes par la vue matérialisée (L5)
+GRANT QUERY REWRITE TO covoit;
+-- politique d'audit unifié et lecture de la trace (L5)
+GRANT AUDIT_ADMIN TO covoit;
 
 -- Un schéma par site (L6)
 CREATE USER covoit_rennes   IDENTIFIED BY "covoit" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;

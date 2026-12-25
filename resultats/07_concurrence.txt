@@ -1,0 +1,119 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+PL/SQL procedure successfully completed.
+
+
+######## SANS VERROU · session A
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Places disponibles à la lecture : 1
+Vente validée sur la base de la lecture initiale
+
+PL/SQL procedure successfully completed.
+
+
+######## SANS VERROU · session B
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Places disponibles à la lecture : 1
+Vente validée sur la base de la lecture initiale
+
+PL/SQL procedure successfully completed.
+
+
+######## BILAN SANS VERROU
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Sans verrou : 2 ventes pour 1 place
+
+PL/SQL procedure successfully completed.
+
+
+######## SELECT ... FOR UPDATE · session A
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Place attribuée, verrou conservé pendant 5 secondes
+Vente validée
+
+PL/SQL procedure successfully completed.
+
+
+######## SELECT ... FOR UPDATE · session B
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Vente refusée : ORA-20042: Capacité dépassée pour le trajet -7
+
+PL/SQL procedure successfully completed.
+
+
+######## BILAN SELECT ... FOR UPDATE
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+Avec verrou : 1 vente pour 1 place, compteur = 1
+
+PL/SQL procedure successfully completed.
+
+
+######## NETTOYAGE
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+PL/SQL procedure successfully completed.
+

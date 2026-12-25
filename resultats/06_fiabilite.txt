@@ -1,0 +1,67 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Trigger created.
+
+
+Trigger created.
+
+
+PL/SQL procedure successfully completed.
+
+
+Package created.
+
+
+Package body created.
+
+
+no rows selected
+
+
+PL/SQL procedure successfully completed.
+
+== L4 : essais transactionnels sur deux trajets de test
+Groupe accepté : 2 réservations sur deux sites
+ORA-20042: Capacité dépassée pour le trajet -1
+Groupe refusé : zéro groupe, 1 place à Rennes, 2 insertions auditées
+ORA-20041: Réservation après le départ
+ORA-06512: at "COVOIT.TRG_RESERVATION_REGLES", line 19
+ORA-06512: at "COVOIT.TRG_RESERVATION_REGLES", line 19
+ORA-04088: error during execution of trigger
+'COVOIT.TRG_RESERVATION_REGLES'
+
+PL/SQL procedure successfully completed.
+
+
+ACTEUR                                                                                                                           OPERATION  TRAJET_APRES STATUT_AVA STATUT_APR PLACES_AVANT PLACES_APRES
+-------------------------------------------------------------------------------------------------------------------------------- ---------- ------------ ---------- ---------- ------------ ------------
+COVOIT                                                                                                                           INSERT               -2            CONFIRMEE                          1
+COVOIT                                                                                                                           INSERT               -1            CONFIRMEE                          1
+COVOIT                                                                                                                           UPDATE               -1 CONFIRMEE  ANNULEE               1            1
+
+3 rows selected.
+
+
+ ID_TRAJET   CAPACITE PLACES_CONFIRMEES
+---------- ---------- -----------------
+        -2          2                 1
+        -1          1                 0
+
+2 rows selected.
+
+
+Rollback complete.
+
+== Contrôle du compteur sur tous les trajets
+Écarts : 0
+
+PL/SQL procedure successfully completed.
+

@@ -54,11 +54,11 @@ LIGNES_A_PLAT LIGNES_RETROUVEES
 == Gain du compteur : blocs lus (session logical reads) pour connaître les places prises, avec et sans compteur
 Contrôle de capacité d'un trajet (trajet 1879)
 avec le compteur : une ligne de TRAJET lue par sa clé            résultat     6       3 blocs
-sans compteur : somme des réservations, sans index sur id_trajet résultat     6    1729 blocs
-sans compteur : somme des réservations, avec un index dédié      résultat     6       7 blocs
+sans compteur : somme des réservations, sans index sur id_trajet résultat     6    1709 blocs
+sans compteur : somme des réservations, avec un index dédié      résultat     6       3 blocs
 Recherche : trajets « vacances » de Bordeaux partant le 11/07/2026 avec au moins une place libre
-avec le compteur                                                 résultat    47       3 blocs
-sans compteur : jointure externe sur la somme des réservations   résultat    47    1780 blocs
+avec le compteur                                                 résultat    47    3351 blocs
+sans compteur : jointure externe sur la somme des réservations   résultat    47    5046 blocs
 
 PL/SQL procedure successfully completed.
 
