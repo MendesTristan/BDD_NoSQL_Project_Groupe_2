@@ -1,0 +1,422 @@
+
+Session altered.
+
+
+Session altered.
+
+################ 1. Répartition mesurée, qui fonde le choix de fragmenter par site
+
+SITE        PASSAGERS    TRAJETS RESERVATIONS RESA_PASSAGER_AUTRE_SITE
+---------- ---------- ---------- ------------ ------------------------
+Bordeaux         9450     157771       125351                     7547
+Grenoble         4394      75735        61983                     5019
+Rennes           6426     109351        88160                     5932
+
+3 rows selected.
+
+== Opérations groupées : combien engagent plusieurs sites (elles devront être distribuées)
+
+   GROUPES GROUPES_MULTISITES
+---------- ------------------
+      2661               1890
+
+1 row selected.
+
+################ 2. Chargement initial des fragments depuis le siège
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Grant succeeded.
+
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Index created.
+
+
+PL/SQL procedure successfully completed.
+
+
+SCHEMA_SITE       PASSAGERS    TRAJETS RESERVATIONS
+---------------- ---------- ---------- ------------
+COVOIT_RENNES          6426     109351        88160
+
+1 row selected.
+
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Index created.
+
+
+PL/SQL procedure successfully completed.
+
+
+SCHEMA_SITE       PASSAGERS    TRAJETS RESERVATIONS
+---------------- ---------- ---------- ------------
+COVOIT_BORDEAUX        9450     157771       125351
+
+1 row selected.
+
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Table created.
+
+
+Table altered.
+
+
+Index created.
+
+
+PL/SQL procedure successfully completed.
+
+
+SCHEMA_SITE       PASSAGERS    TRAJETS RESERVATIONS
+---------------- ---------- ---------- ------------
+COVOIT_GRENOBLE        4394      75735        61983
+
+1 row selected.
+
+
+Session altered.
+
+
+Session altered.
+
+
+Revoke succeeded.
+
+
+Revoke succeeded.
+
+
+Revoke succeeded.
+
+
+Revoke succeeded.
+
+
+Revoke succeeded.
+
+################ 3. Liens de base de données du siège vers chaque site
+
+PL/SQL procedure successfully completed.
+
+
+Database link created.
+
+
+Database link created.
+
+
+Database link created.
+
+
+DB_LINK        USERNAME         HOST
+-------------- ---------------- ----------------------------
+LIEN_BORDEAUX  COVOIT_BORDEAUX  //localhost:1521/FREEPDB1
+LIEN_GRENOBLE  COVOIT_GRENOBLE  //localhost:1521/FREEPDB1
+LIEN_RENNES    COVOIT_RENNES    //localhost:1521/FREEPDB1
+
+3 rows selected.
+
+################ 4. Vues globales au siège : la réunion des fragments (reconstruction)
+
+View created.
+
+
+View created.
+
+
+View created.
+
+################ 5. Correction de la fragmentation : complétude, disjonction, reconstruction
+== Complétude : chaque fragment, et leur somme, comparés à la table centrale
+
+FRAGMENT       LIGNES
+---------- ----------
+Bordeaux       125351
+Grenoble        61983
+Rennes          88160
+               275494
+
+4 rows selected.
+
+
+TABLE_GLOBAL   CENTRALE  FRAGMENTS
+------------ ---------- ----------
+PASSAGER          20270      20270
+TRAJET           342857     342857
+RESERVATION      275494     275494
+
+3 rows selected.
+
+== Disjonction : aucune clé n'apparaît dans deux fragments
+
+TABLE_GLOBAL CLES_EN_DOUBLE
+------------ --------------
+PASSAGER                  0
+TRAJET                    0
+RESERVATION               0
+
+3 rows selected.
+
+== Reconstruction : la réunion des fragments redonne exactement la table centrale (différences dans les deux sens)
+
+TABLE_GLOBAL MANQUANTES    EN_TROP
+------------ ---------- ----------
+RESERVATION           0          0
+TRAJET                0          0
+PASSAGER              0          0
+
+3 rows selected.
+
+################ 6. Requêtes distribuées
+== C5 (chiffre d'affaires par site) recalculé sur la vue globale
+
+SITE               CA
+---------- ----------
+Bordeaux      3498647
+Grenoble      1746325
+Rennes        2473852
+
+3 rows selected.
+
+== Le même résultat sur la base centrale
+
+SITE               CA
+---------- ----------
+Bordeaux      3498647
+Grenoble      1746325
+Rennes        2473852
+
+3 rows selected.
+
+== Plan de C5 sur la vue globale : le filtre est exécuté sur chaque site, mais la somme au siège
+== (chaque site envoie toutes ses réservations confirmées par le lien)
+
+Explained.
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+Plan hash value: 1802020339
+
+-----------------------------------------------------------------
+| Id  | Operation        | Name                 | Inst   |IN-OUT|
+-----------------------------------------------------------------
+|   0 | SELECT STATEMENT |                      |        |      |
+|   1 |  HASH GROUP BY   |                      |        |      |
+|   2 |   VIEW           | V_RESERVATION_GLOBAL |        |      |
+|   3 |    UNION-ALL     |                      |        |      |
+|   4 |     REMOTE       | RESERVATION          | LIEN_~ | R->S |
+|   5 |     REMOTE       | RESERVATION          | LIEN_~ | R->S |
+|   6 |     REMOTE       | RESERVATION          | LIEN_~ | R->S |
+-----------------------------------------------------------------
+
+Remote SQL Information (identified by operation id):
+----------------------------------------------------
+
+   4 - SELECT "MONTANT","STATUT" FROM "RESERVATION" "R" WHERE
+       "STATUT"='CONFIRMEE' (accessing 'LIEN_RENNES' )
+
+   5 - SELECT "MONTANT","STATUT" FROM "RESERVATION" "R" WHERE
+       "STATUT"='CONFIRMEE' (accessing 'LIEN_BORDEAUX' )
+
+   6 - SELECT "MONTANT","STATUT" FROM "RESERVATION" "R" WHERE
+       "STATUT"='CONFIRMEE' (accessing 'LIEN_GRENOBLE' )
+
+
+26 rows selected.
+
+== C5 réécrit : chaque site agrège chez lui et n'envoie qu'une ligne (SUM dans le Remote SQL)
+
+Explained.
+
+
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+Plan hash value: 2855638809
+
+-------------------------------------------------
+| Id  | Operation        | Name | Inst   |IN-OUT|
+-------------------------------------------------
+|   0 | SELECT STATEMENT |      |        |      |
+|   1 |  UNION-ALL       |      |        |      |
+|   2 |   REMOTE         |      | LIEN_~ | R->S |
+|   3 |   REMOTE         |      | LIEN_~ | R->S |
+|   4 |   REMOTE         |      | LIEN_~ | R->S |
+-------------------------------------------------
+
+Remote SQL Information (identified by operation id):
+----------------------------------------------------
+
+   2 - EXPLAIN PLAN INTO PLAN_TABLE@! FOR SELECT 'Rennes',"A1"."CA"
+       FROM  (SELECT SUM("A2"."MONTANT") "CA" FROM "RESERVATION" "A2" WHERE
+       "A2"."STATUT"='CONFIRMEE') "A1" (accessing 'LIEN_RENNES' )
+
+   3 - EXPLAIN PLAN INTO PLAN_TABLE@! FOR SELECT 'Bordeaux',"A1"."CA"
+       FROM  (SELECT SUM("A2"."MONTANT") "CA" FROM "RESERVATION" "A2" WHERE
+       "A2"."STATUT"='CONFIRMEE') "A1" (accessing 'LIEN_BORDEAUX' )
+
+   4 - EXPLAIN PLAN INTO PLAN_TABLE@! FOR SELECT 'Grenoble',"A1"."CA"
+       FROM  (SELECT SUM("A2"."MONTANT") "CA" FROM "RESERVATION" "A2" WHERE
+       "A2"."STATUT"='CONFIRMEE') "A1" (accessing 'LIEN_GRENOBLE' )
+
+
+27 rows selected.
+
+== Volume reçu par le siège : vue globale contre agrégation sur chaque site (statistique « bytes received via SQL*Net from dblink »)
+somme sur la vue globale                         1,937,091 octets reçus
+somme calculée sur chaque site                       1,800 octets reçus
+
+PL/SQL procedure successfully completed.
+
+== Requête locale d'un site : l'agent de Rennes ne touche qu'un lien
+
+RESERVATIONS_RENNES  CA_RENNES
+------------------- ----------
+              88160    2473852
+
+1 row selected.
+
+== Requête qui traverse les sites : l'historique du passager 4822 (rattaché à un seul site, réservations sur trois)
+
+SITE_TRA SITE_PAS RESERVATIONS
+-------- -------- ------------
+Bordeaux Grenoble            2
+Grenoble Grenoble           29
+Rennes   Grenoble            3
+
+3 rows selected.
+
+################ 7. Le prédicat de fragmentation est garanti par chaque site
+== Un trajet de Grenoble inséré dans le fragment de Rennes -> ORA-02290 (CK_FRAG_TRAJET) attendu
+INSERT INTO trajet@lien_rennes (id_trajet, libelle, code_categorie, id_agence, debut, duree_minutes, capacite, prix_unitaire, places_confirmees)
+*
+ERROR at line 1:
+ORA-02290: check constraint (COVOIT_RENNES.CK_FRAG_TRAJET) violated
+ORA-02063: preceding line from LIEN_RENNES
+Help: https://docs.oracle.com/error-help/db/ora-02290/
+
+
+
+Rollback complete.
+
