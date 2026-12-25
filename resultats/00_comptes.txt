@@ -62,15 +62,15 @@ Directory created.
 Grant succeeded.
 
 
-USERNAME                                                                                                                         ACCOUNT_STATUS
--------------------------------------------------------------------------------------------------------------------------------- --------------------------------
-COVOIT                                                                                                                           OPEN
-COVOIT_AGENT_GRENOBLE                                                                                                            OPEN
-COVOIT_AGENT_RENNES                                                                                                              OPEN
-COVOIT_ANALYSTE                                                                                                                  OPEN
-COVOIT_BORDEAUX                                                                                                                  OPEN
-COVOIT_GRENOBLE                                                                                                                  OPEN
-COVOIT_RENNES                                                                                                                    OPEN
+USERNAME                 ACCOUNT_STATUS
+------------------------ ----------------
+COVOIT                   OPEN
+COVOIT_AGENT_GRENOBLE    OPEN
+COVOIT_AGENT_RENNES      OPEN
+COVOIT_ANALYSTE          OPEN
+COVOIT_BORDEAUX          OPEN
+COVOIT_GRENOBLE          OPEN
+COVOIT_RENNES            OPEN
 
 7 rows selected.
 
