@@ -171,8 +171,8 @@ HEUR OPERATIONS PAR_MINUTE TOTAL_JOUR FOIS_MOYENNE
 21 h        532        8.9      11983         35.8
 18 h        520        8.7      11983         35.8
 20 h        519        8.7      11983         35.8
-23 h        514        8.6      11983         35.8
 13 h        514        8.6      11983         35.8
+23 h        514        8.6      11983         35.8
 
 5 rows selected.
 
