@@ -1,0 +1,215 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Table created.
+
+
+Procedure created.
+
+
+PL/SQL procedure successfully completed.
+
+
+0 rows deleted.
+
+
+0 rows deleted.
+
+
+Commit complete.
+
+
+  T_RENNES T_GRENOBLE
+---------- ----------
+       360        521
+
+1 row selected.
+
+################ 1. Régime normal
+
+FRAGMENT   RESERVATIONS
+---------- ------------
+Bordeaux         125351
+Grenoble          61983
+Rennes            88160
+
+3 rows selected.
+
+== Opération groupée multi-sites (Rennes puis Grenoble) : une transaction distribuée, validée en deux phases
+Groupe GTEST1 validé sur les deux sites
+
+PL/SQL procedure successfully completed.
+
+
+FRAGMENT   ID_RESERVATION  ID_TRAJET ID_GROUPE
+---------- -------------- ---------- ----------
+Rennes              -1101        360 GTEST1
+Grenoble            -1102        521 GTEST1
+
+2 rows selected.
+
+
+################ 2. PANNE : le serveur de Grenoble ne répond plus
+
+PL/SQL procedure successfully completed.
+
+
+DB_LINK        HOST
+-------------- ----------------------------
+LIEN_BORDEAUX  //localhost:1521/FREEPDB1
+LIEN_GRENOBLE  //localhost:1599/FREEPDB1
+LIEN_RENNES    //localhost:1521/FREEPDB1
+
+3 rows selected.
+
+== La vue globale est indisponible tout entière : un fragment manque -> ORA-12541 attendu
+SELECT fragment, COUNT(*) AS reservations FROM v_reservation_global GROUP BY fragment ORDER BY fragment
+                                               *
+ERROR at line 1:
+ORA-12541: Cannot connect. No listener at *********.
+Help: https://docs.oracle.com/error-help/db/ora-12541/
+
+
+== Mode dégradé : les deux autres sites répondent normalement
+
+SITE       RESERVATIONS
+---------- ------------
+Rennes            88161
+Bordeaux         125351
+
+2 rows selected.
+
+== Opération groupée Rennes + Grenoble pendant la panne : tout ou rien
+Étape de Rennes écrite (non validée)
+Étape de Grenoble refusée : ORA-12541: Cannot connect. No listener at *********.
+Après annulation : 0 étape du groupe GTEST2 à Rennes (rien n'est resté à moitié)
+
+PL/SQL procedure successfully completed.
+
+== Le siège met en file la réservation destinée à Grenoble, pour la rejouer à la reprise
+
+1 row created.
+
+
+Commit complete.
+
+
+SITE       EN_ATTENTE
+---------- ----------
+Grenoble            1
+
+1 row selected.
+
+== Pendant ce temps, le site de Grenoble continue de servir ses propres agents (autonomie locale)
+
+Session altered.
+
+
+Session altered.
+
+
+1 row created.
+
+
+Commit complete.
+
+
+RESERVATIONS_LOCALES_GRENOBLE
+-----------------------------
+                        61985
+
+1 row selected.
+
+
+Session altered.
+
+
+Session altered.
+
+
+################ 3. REPRISE : le serveur de Grenoble répond de nouveau
+
+PL/SQL procedure successfully completed.
+
+
+DB_LINK        HOST
+-------------- ----------------------------
+LIEN_BORDEAUX  //localhost:1521/FREEPDB1
+LIEN_GRENOBLE  //localhost:1521/FREEPDB1
+LIEN_RENNES    //localhost:1521/FREEPDB1
+
+3 rows selected.
+
+== Rejeu de la file : insertion sur le site et vidage de la file dans la même transaction distribuée
+1 réservation rejouée sur Grenoble
+
+PL/SQL procedure successfully completed.
+
+
+FILE_RESTANTE
+-------------
+            0
+
+1 row selected.
+
+== La vue globale est de nouveau complète ; elle contient la réservation passée localement pendant la panne et celle de la file
+
+FRAGMENT   RESERVATIONS
+---------- ------------
+Bordeaux         125351
+Grenoble          61986
+Rennes            88161
+
+3 rows selected.
+
+
+FRAGMENT   ID_RESERVATION ID_GROUPE
+---------- -------------- ----------
+Rennes              -1101 GTEST1
+Grenoble            -1102 GTEST1
+Grenoble            -1104
+Grenoble            -1105
+
+4 rows selected.
+
+== Aucune transaction distribuée restée en doute (DBA_2PC_PENDING)
+
+TRANSACTIONS_EN_DOUTE
+---------------------
+                    0
+
+1 row selected.
+
+
+################ 4. Nettoyage des réservations de test
+
+1 row deleted.
+
+
+3 rows deleted.
+
+
+Commit complete.
+
+
+FRAGMENT   RESERVATIONS
+---------- ------------
+Bordeaux         125351
+Grenoble          61983
+Rennes            88160
+
+3 rows selected.
+
+
+Procedure dropped.
+
+
+Table dropped.
+
