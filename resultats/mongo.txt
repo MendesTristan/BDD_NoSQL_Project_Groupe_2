@@ -1,0 +1,72 @@
+Cluster : covoit-mongo-cfg (configuration), covoit-mongo-rennes, covoit-mongo-bordeaux, covoit-mongo-grenoble (un shard par site), covoit-mongos (routeur)
+Export Oracle : 275494 réservations valides
+
+== Zones : un shard par site
+  rs_bordeaux  zone Bordeaux
+  rs_grenoble  zone Grenoble
+  rs_rennes    zone Rennes
+== Sharding des deux collections
+covoit.reservations
+covoit.reservations_hachees
+
+mongoimport covoit.reservations : 275494 documents depuis reservations.json
+mongoimport covoit.reservations_hachees : 275494 documents depuis reservations.json
+
+Documents : reservations 275494, reservations_hachees 275494
+
+################ 1. Répartition mesurée des réservations par site (le site d'une réservation est celui de son trajet)
+  Bordeaux    125351  45.5 %
+  Rennes       88160  32.0 %
+  Grenoble     61983  22.5 %
+
+################ 2. Clés candidates : cardinalité et fréquence de la valeur la plus courante
+  site               3 valeurs distinctes ; la plus fréquente : 125351 documents (45.5 %)
+  id_passager    20270 valeurs distinctes ; la plus fréquente : 34 documents (0.0 %)
+  id_trajet     226730 valeurs distinctes ; la plus fréquente : 4 documents (0.0 %)
+  _id           275494 valeurs distinctes ; la plus fréquente : 1 documents (0.0 %)
+  date_reservation : croissante ; jour le plus chargé 2026-07-08 (11983 réservations, C4) : une clé sur la date
+                     enverrait toutes les écritures du pic sur le dernier morceau, donc sur un seul shard
+  Réservations du 2026-07-08 par site (écritures du pic) :
+    Bordeaux    5518  46.0 %
+    Rennes      3766  31.4 %
+    Grenoble    2699  22.5 %
+
+################ 3. Où sont les documents : nombre par shard et morceaux (chunks)
+  covoit.reservations  clé {"site":1,"id_trajet":1}
+    rs_bordeaux   125351 documents   45.5 %   1 morceaux
+    rs_grenoble    61983 documents   22.5 %   1 morceaux
+    rs_rennes      88160 documents   32.0 %   1 morceaux
+  covoit.reservations_hachees  clé {"_id":"hashed"}
+    rs_bordeaux    91804 documents   33.3 %   2 morceaux
+    rs_grenoble    92056 documents   33.4 %   2 morceaux
+    rs_rennes      91634 documents   33.3 %   2 morceaux
+
+################ 4. Routage des requêtes métier (explain executionStats)
+  covoit.reservations
+    Passagers d'un trajet (manifeste du conducteur)      SINGLE_SHARD      4 docs   shards : rs_rennes
+    Réservations confirmées d'un site (agent de Rennes)  SINGLE_SHARD  81326 docs   shards : rs_rennes
+    Une réservation par son identifiant                  SHARD_MERGE       1 docs   shards : rs_bordeaux, rs_grenoble, rs_rennes
+    Historique d'un passager (4822, trois sites)         SHARD_MERGE      34 docs   shards : rs_bordeaux, rs_grenoble, rs_rennes
+  covoit.reservations_hachees
+    Passagers d'un trajet (manifeste du conducteur)      SHARD_MERGE       4 docs   shards : rs_rennes, rs_bordeaux, rs_grenoble
+    Réservations confirmées d'un site (agent de Rennes)  SHARD_MERGE   81326 docs   shards : rs_bordeaux, rs_rennes, rs_grenoble
+    Une réservation par son identifiant                  SINGLE_SHARD      1 docs   shards : rs_grenoble
+    Historique d'un passager (4822, trois sites)         SHARD_MERGE      34 docs   shards : rs_bordeaux, rs_grenoble, rs_rennes
+  (trajet de Rennes le plus réservé : 1879)
+
+################ 5. Zones en vigueur
+  Bordeaux   de {"site":{"$minKey":1},"id_trajet":{"$minKey":1}} à {"site":"Grenoble","id_trajet":{"$minKey":1}}
+  Grenoble   de {"site":"Grenoble","id_trajet":{"$minKey":1}} à {"site":"Rennes","id_trajet":{"$minKey":1}}
+  Rennes     de {"site":"Rennes","id_trajet":{"$minKey":1}} à {"site":{"$maxKey":1},"id_trajet":{"$maxKey":1}}
+
+################ 6. Panne d'un shard et reprise
+== PANNE : rs_grenoble arrêté
+  Agent de Rennes : réservations de Rennes (un seul shard)     88160   (2293 ms)
+  Agent de Grenoble : réservations de Grenoble               ÉCHEC FailedToSatisfyReadPreference (15019 ms)
+  Historique du passager 4822 (trois shards)                 ÉCHEC FailedToSatisfyReadPreference (15010 ms)
+  Le même, avec allowPartialResults                          ÉCHEC FailedToSatisfyReadPreference (15011 ms)
+== REPRISE : rs_grenoble redémarré
+  Agent de Rennes : réservations de Rennes (un seul shard)     88160   (2913 ms)
+  Agent de Grenoble : réservations de Grenoble                 61983   (2631 ms)
+  Historique du passager 4822 (trois shards)                      34   (26 ms)
+  Le même, avec allowPartialResults                               34   (11 ms)
