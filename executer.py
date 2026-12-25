@@ -79,24 +79,32 @@ def preparer_oracle(conteneur):
 
 def concurrence(conteneur):
     """Deux vraies sessions simultanées, pour la version fautive puis la version corrigée."""
-    def seq(script):
-        r = subprocess.run(commande_sql(conteneur, COVOIT, script), capture_output=True, encoding="utf-8")
+    commande = commande_sql(conteneur, COVOIT, "07_concurrence")
+
+    def seq(etape, argument="-"):
+        r = subprocess.run(commande + [etape, argument],
+                           capture_output=True, encoding="utf-8")
         return r.returncode, r.stdout + r.stderr
 
-    code, texte = seq("07a_concurrence_init")
-    for script, titre in (("07b_vente_fautive", "SANS VERROU"), ("07c_vente_corrigee", "SELECT ... FOR UPDATE")):
+    code, texte = seq("init")
+    if code:
+        return code, texte
+    for scenario, titre in (("fautive", "SANS VERROU"), ("corrigee", "SELECT ... FOR UPDATE")):
         sessions = []
         for nom in ("A", "B"):
-            sessions.append((nom, subprocess.Popen(commande_sql(conteneur, COVOIT, script) + [nom], encoding="utf-8",
+            sessions.append((nom, subprocess.Popen(commande + [scenario, nom], encoding="utf-8",
                                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)))
             time.sleep(1.5)
         for nom, p in sessions:
             sortie = p.communicate()[0]
             code = code or p.returncode
             texte += f"\n######## {titre} · session {nom}\n{sortie}"
-        c, t = seq("07d_bilan")
+        c, t = seq("bilan", scenario)
         code, texte = code or c, texte + f"\n######## BILAN {titre}\n{t}"
-    return code, texte
+        if code:
+            break
+    c, t = seq("nettoyage")
+    return code or c, texte + "\n######## NETTOYAGE\n" + t
 
 
 def oracle(conteneur, choisies):
