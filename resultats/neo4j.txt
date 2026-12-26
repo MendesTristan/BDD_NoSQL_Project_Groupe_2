@@ -1,7 +1,7 @@
 Conteneur covoit-neo4j (neo4j:5.26-community) recréé
 Export Oracle : 244779 trajets, 253941 réservations confirmées (C3)
 
-################ 1. Import (02_import.cypher, LOAD CSV) : 47.5 s
+################ 1. Import (02_import.cypher, LOAD CSV) : 40.7 s
 etiquette, noeuds
 "Passager", 20269
 "Site", 3
@@ -10,45 +10,51 @@ reservations_confirmees
 253941
 
 ################ 2. Recommandation pour le passager 4822 (31 trajets confirmés), seconde exécution
-+---------------------+
-| etiquette  | noeuds |
-+---------------------+
-| "Passager" | 20269  |
-| "Site"     | 3      |
-| "Trajet"   | 244779 |
-+---------------------+
-
-3 rows
-ready to start consuming query after 1 ms, results consumed after another 58 ms
-+-------------------------+
-| reservations_confirmees |
-+-------------------------+
-| 253941                  |
-+-------------------------+
-
-1 row
-ready to start consuming query after 3 ms, results consumed after another 134 ms
-+---------------------------------------------------------------------------------------------------+
-| trajet | site       | categorie   | depart                 | places_libres | covoitureurs | score |
-+---------------------------------------------------------------------------------------------------+
-| 5517   | "Grenoble" | "vacances"  | "2026-10-04T09:15:00Z" | 2             | 1            | 1     |
-| 5855   | "Grenoble" | "week-end"  | "2026-11-12T10:15:00Z" | 2             | 1            | 1     |
-| 9638   | "Grenoble" | "week-end"  | "2026-10-12T14:00:00Z" | 1             | 1            | 1     |
-| 18190  | "Rennes"   | "événement" | "2026-07-23T13:45:00Z" | 3             | 1            | 1     |
-| 24042  | "Grenoble" | "vacances"  | "2026-07-29T08:45:00Z" | 2             | 1            | 1     |
-+---------------------------------------------------------------------------------------------------+
++-------------------------------------------------------------------------------------------------------------+
+| trajet | site       | categorie  | depart                 | places_libres | covoitureurs | score | affinite |
++-------------------------------------------------------------------------------------------------------------+
+| 169222 | "Grenoble" | "week-end" | "2026-07-08T08:45:00Z" | 1             | 1            | 1     | 8        |
+| 31839  | "Grenoble" | "vacances" | "2026-07-14T10:15:00Z" | 2             | 1            | 1     | 8        |
+| 24042  | "Grenoble" | "vacances" | "2026-07-29T08:45:00Z" | 2             | 1            | 1     | 8        |
+| 231476 | "Grenoble" | "vacances" | "2026-08-02T08:30:00Z" | 1             | 1            | 1     | 8        |
+| 178249 | "Grenoble" | "week-end" | "2026-08-05T20:15:00Z" | 2             | 1            | 1     | 8        |
++-------------------------------------------------------------------------------------------------------------+
 
 5 rows
-ready to start consuming query after 2 ms, results consumed after another 11 ms
+ready to start consuming query after 4 ms, results consumed after another 61 ms
 (temps du serveur : lignes « ready to start consuming query after … ms »)
 
-################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql), seconde exécution
-TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE
----------- ---------- ---------------- ---------------- ------------- ------------ ----------
-      5517 Grenoble   vacances	       2026-10-04 09:15 	    2		 1	    1
-      5855 Grenoble   week-end	       2026-11-12 10:15 	    2		 1	    1
-      9638 Grenoble   week-end	       2026-10-12 14:00 	    1		 1	    1
-     18190 Rennes     événement        2026-07-23 13:45             3            1          1
-     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1
+################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql)
+Chaque mesure suit une première exécution (plan et blocs déjà en cache). Blocs lus = session logical reads.
 
-Elapsed: 00:00:00.11
+######## a. Sans index sur RESERVATION.id_trajet (état de la base après L5)
+TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE	AFFINITE
+---------- ---------- ---------------- ---------------- ------------- ------------ ---------- ----------
+    169222 Grenoble   week-end	       2026-07-08 08:45 	    1		 1	    1	       8
+     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       8
+     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       8
+    231476 Grenoble   vacances	       2026-08-02 08:30 	    1		 1	    1	       8
+    178249 Grenoble   week-end	       2026-08-05 20:15 	    2		 1	    1	       8
+
+Elapsed: 00:00:00.12
+
+ BLOCS_LUS
+----------
+      3580
+
+######## b. Avec un index ix_resa_trajet_reco (id_trajet, statut, id_passager)
+TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE	AFFINITE
+---------- ---------- ---------------- ---------------- ------------- ------------ ---------- ----------
+    169222 Grenoble   week-end	       2026-07-08 08:45 	    1		 1	    1	       8
+     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       8
+     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       8
+    231476 Grenoble   vacances	       2026-08-02 08:30 	    1		 1	    1	       8
+    178249 Grenoble   week-end	       2026-08-05 20:15 	    2		 1	    1	       8
+
+Elapsed: 00:00:00.14
+
+ BLOCS_LUS
+----------
+      1948
+
+(index ix_resa_trajet_reco supprimé après la mesure : il n'appartient pas au modèle)
