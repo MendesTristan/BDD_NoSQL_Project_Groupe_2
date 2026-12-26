@@ -5,9 +5,19 @@ lancement : un serveur de configuration, un shard par site (Rennes, Bordeaux, Gr
 Les réservations sont exportées de la base Oracle (conteneur oracle-bdd, étapes 00 à 02 déjà exécutées) : ce sont
 les opérations valides, après traitement des défauts par L2.
 Sortie : resultats/mongo.txt.
+
+redis : L7, blocage des places pendant le paiement, au pic des départs en vacances. Conteneur redis:8 recréé.
+Sortie : resultats/redis.txt.
+
+neo4j : L7, recommandation de trajets (« les passagers qui ont voyagé avec vous partent aussi sur… »).
+Conteneur neo4j:5.26-community recréé. Sortie : resultats/neo4j.txt.
+
+Les images redis:8 et neo4j:5.26-community sont celles du kit du cours.
 """
+import csv
 import json
 import pathlib
+import random
 import subprocess
 import time
 
@@ -20,6 +30,8 @@ IMAGE = "mongo:7"
 RESEAU = "covoit-nosql"
 CFG = "covoit-mongo-cfg"
 ROUTEUR = "covoit-mongos"
+REDIS, IMAGE_REDIS = "covoit-redis", "redis:8"
+NEO4J, IMAGE_NEO4J = "covoit-neo4j", "neo4j:5.26-community"
 SHARDS = {"Rennes": "covoit-mongo-rennes", "Bordeaux": "covoit-mongo-bordeaux", "Grenoble": "covoit-mongo-grenoble"}
 
 
@@ -140,9 +152,188 @@ def mongo():
         print(texte[-2500:])
         raise SystemExit(1)
 
+# ---------------------------------------------------------------- export Oracle commun à Redis et Neo4j
+def oracle_lignes(requete, colonnes):
+    """Exécute une requête dans Oracle (compte COVOIT) ; renvoie les lignes découpées sur « | »."""
+    texte = ("SET HEADING OFF FEEDBACK OFF PAGESIZE 0 LINESIZE 400 TRIMSPOOL ON\n"
+             "ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD\"T\"HH24:MI:SS';\n" + requete + "\nEXIT\n")
+    r = subprocess.run(["docker", "exec", "-i", "-e", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8", ORACLE,
+                        "sqlplus", "-S", "-L", "covoit/covoit@//localhost:1521/FREEPDB1"],
+                       input=texte, capture_output=True, encoding="utf-8")
+    lignes = [l.strip().split("|") for l in r.stdout.splitlines() if l.count("|") == colonnes - 1]
+    if r.returncode or not lignes:
+        raise SystemExit(f"ECHEC export Oracle (conteneur {ORACLE}, étapes 00 à 02 nécessaires)\n{r.stdout[-1500:]}{r.stderr}")
+    return lignes
 
-def lancer(moteur):
-    if moteur == "mongo":
-        mongo()
+
+def recreer(nom, *args):
+    docker("rm", "-f", nom, verifier=False)
+    if docker("network", "inspect", RESEAU, verifier=False).returncode:
+        docker("network", "create", RESEAU)
+    docker("run", "-d", "--network", RESEAU, "--name", nom, *args)
+
+
+def ecrire_sortie(moteur, debut, texte, code=0):
+    RESULTATS.mkdir(exist_ok=True)
+    (RESULTATS / f"{moteur}.txt").write_text(texte, encoding="utf-8", newline="\n")
+    print(f"{'OK   ' if code == 0 else 'ECHEC'} {moteur:<22} {time.time() - debut:6.1f} s   resultats/{moteur}.txt",
+          flush=True)
+    if code:
+        print(texte[-2500:])
+        raise SystemExit(1)
+
+
+# ---------------------------------------------------------------- Redis (L7)
+def redis_cli(*commandes):
+    r = docker("exec", "-i", REDIS, "redis-cli", entree="\n".join(commandes) + "\n")
+    return r.stdout.split()
+
+
+def redis_flux(commandes):
+    """Envoi en masse (redis-cli --pipe) ; renvoie la dernière ligne du bilan."""
+    r = docker("exec", "-i", REDIS, "redis-cli", "--pipe", entree="\r\n".join(commandes) + "\r\n")
+    return r.stdout.strip().splitlines()[-1]
+
+
+def redis():
+    debut = time.time()
+    recreer(REDIS, "--memory", "256m", IMAGE_REDIS)
+    for _ in range(30):
+        if docker("exec", REDIS, "redis-cli", "PING", verifier=False).stdout.strip() == "PONG":
+            break
+        time.sleep(1)
+    out = [f"Conteneur {REDIS} ({IMAGE_REDIS}) recréé"]
+    # Trajets de la semaine des départs, avec leurs places libres connues d'Oracle
+    trajets = [(int(t), int(c) - int(p)) for t, c, p in oracle_lignes(
+        "SELECT id_trajet || '|' || capacite || '|' || places_confirmees FROM trajet\n"
+        "WHERE debut >= DATE '2026-07-08' AND debut < DATE '2026-07-15' ORDER BY id_trajet;", 3)]
+    minute, pic = oracle_lignes(
+        "SELECT * FROM (SELECT TO_CHAR(TRUNC(date_reservation, 'MI'), 'YYYY-MM-DD HH24:MI') || '|' || COUNT(*)\n"
+        "FROM reservation WHERE TRUNC(date_reservation) = DATE '2026-07-08'\n"
+        "GROUP BY TRUNC(date_reservation, 'MI') ORDER BY COUNT(*) DESC, 1) WHERE ROWNUM = 1;", 2)[0]
+    libres = {t: n for t, n in trajets}
+
+    out.append("\n################ 1. Cache des places libres (semaine du 08 au 14/07/2026, chargé depuis Oracle)")
+    d = time.time()
+    redis_flux([f"SET covoit:libres:{t} {n}" for t, n in trajets])
+    out.append(f"  {len(trajets)} trajets chargés en {time.time() - d:.2f} s ; places libres au total : "
+               f"{sum(libres.values())}")
+    docker("cp", str(ICI / "redis" / "bloquer.lua"), f"{REDIS}:/tmp/bloquer.lua")
+    sha = docker("exec", REDIS, "sh", "-c", 'redis-cli SCRIPT LOAD "$(cat /tmp/bloquer.lua)"').stdout.strip()
+    out.append(f"  Script bloquer.lua chargé (exécution atomique dans Redis), SHA1 {sha}")
+
+    def bloquer(t, passager, places, duree_ms):
+        return f"EVALSHA {sha} 2 covoit:libres:{t} covoit:blocages:{t} {passager} {places} {duree_ms}"
+
+    out.append("\n################ 2. Ruée sur les dernières places : 10 demandes d'une place par trajet, dans le désordre")
+    rnd = random.Random(2)
+    cibles = [t for t, n in trajets if 1 <= n <= 3][:50]
+    demandes = [(t, 100000 + i * 10 + k) for i, t in enumerate(cibles) for k in range(10)]
+    rnd.shuffle(demandes)
+    reponses = redis_cli(*[bloquer(t, p, 1, 600000) for t, p in demandes])
+    acceptees = sum(1 for r in reponses if int(r) >= 0)
+    attendu = sum(libres[t] for t in cibles)
+    restantes = redis_cli(*[bloquer(t, 0, 0, 1) for t in cibles])
+    negatifs = sum(1 for r in restantes if int(r) < 0)
+    out.append(f"  {len(demandes)} demandes sur {len(cibles)} trajets qui ont {attendu} places libres")
+    out.append(f"  acceptées : {acceptees} ; refusées (complet) : {len(demandes) - acceptees} ; "
+               f"trajets en sur-réservation : {negatifs}")
+
+    out.append("\n################ 3. Un blocage non payé rend sa place à l'échéance")
+    t = next(t for t, n in trajets if n == 1 and t not in cibles)
+    a = redis_cli(bloquer(t, 1, 1, 1500))[0]
+    b = redis_cli(bloquer(t, 2, 1, 1500))[0]
+    time.sleep(2)
+    c = redis_cli(bloquer(t, 2, 1, 600000))[0]
+    out.append(f"  trajet {t}, 1 place libre (réponse = places encore libres, -1 = complet)")
+    out.append(f"  passager 1 bloque 1,5 s -> {a} ; passager 2 -> {b} ; 2 s plus tard, passager 2 -> {c}")
+    out.append(f"  durée de vie restante de la clé de blocage : {redis_cli(f'PTTL covoit:blocages:{t}')[0]} ms "
+               "(effacement automatique, aucune tâche de purge)")
+
+    out.append("\n################ 4. Débit, comparé à la minute la plus chargée de nos données")
+    n = 20000
+    flux = [bloquer(t, 200000 + i, 1, 1000) for i, (t, _) in enumerate(rnd.choices(trajets, k=n))]
+    d = time.time()
+    bilan = redis_flux(flux)
+    duree = time.time() - d
+    debit = f"{n / duree:,.0f}".replace(",", " ")
+    out.append(f"  {n} blocages envoyés en flux en {duree:.2f} s, soit {debit} par seconde, client compris ({bilan})")
+    out.append(f"  minute la plus chargée du 08/07/2026 ({minute}) : {pic} opérations, soit {int(pic) / 60:.1f} par seconde")
+    memoire = docker("exec", REDIS, "redis-cli", "INFO", "memory").stdout.split("used_memory_human:")[1].split()[0]
+    out.append(f"  mémoire utilisée par Redis : {memoire}")
+    ecrire_sortie("redis", debut, "\n".join(out) + "\n", 0 if negatifs == 0 and acceptees == attendu else 1)
+
+
+# ---------------------------------------------------------------- Neo4j (L7)
+def cypher(texte, *options):
+    return docker("exec", "-i", NEO4J, "cypher-shell", *options, entree=texte).stdout
+
+
+def neo4j():
+    debut = time.time()
+    recreer(NEO4J, "--memory", "1600m", "-e", "NEO4J_AUTH=none",
+            "-e", "NEO4J_server_memory_heap_initial__size=512m", "-e", "NEO4J_server_memory_heap_max__size=1g",
+            "-e", "NEO4J_server_memory_pagecache_size=256m", IMAGE_NEO4J)
+    out = [f"Conteneur {NEO4J} ({IMAGE_NEO4J}) recréé"]
+    # Export Oracle pendant le démarrage de Neo4j
+    GENERE.mkdir(exist_ok=True)
+    trajets = oracle_lignes(
+        "SELECT t.id_trajet || '|' || t.id_agence || '|' || t.code_categorie || '|' || t.debut || '|' || t.capacite\n"
+        "       || '|' || t.places_confirmees FROM trajet t\n"
+        "WHERE t.debut >= DATE '2026-07-01'\n"
+        "   OR EXISTS (SELECT 1 FROM reservation r WHERE r.id_trajet = t.id_trajet AND r.statut = 'CONFIRMEE')\n"
+        "ORDER BY t.id_trajet;", 6)
+    reservations = oracle_lignes(
+        "SELECT id_passager || '|' || id_trajet || '|' || nb_places FROM reservation WHERE statut = 'CONFIRMEE'\n"
+        "ORDER BY id_reservation;", 3)
+    for nom, entete, lignes in (("trajets.csv", ["id_trajet", "id_agence", "categorie", "debut", "capacite",
+                                                  "places_confirmees"], trajets),
+                                ("reservations.csv", ["id_passager", "id_trajet", "nb_places"], reservations)):
+        with (GENERE / nom).open("w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            w.writerow(entete)
+            w.writerows(lignes)
+    out.append(f"Export Oracle : {len(trajets)} trajets, {len(reservations)} réservations confirmées (C3)")
+    for _ in range(90):
+        if docker("exec", NEO4J, "cypher-shell", "RETURN 1;", verifier=False).returncode == 0:
+            break
+        time.sleep(2)
     else:
-        raise SystemExit(f"Moteur {moteur} : pas encore réalisé (L7)")
+        raise SystemExit(f"ECHEC {NEO4J} : Neo4j ne répond pas")
+    for nom in ("trajets.csv", "reservations.csv"):
+        docker("cp", str(GENERE / nom), f"{NEO4J}:/var/lib/neo4j/import/{nom}")
+    cypher((ICI / "neo4j" / "01_schema.cypher").read_text(encoding="utf-8"))
+    d = time.time()
+    cypher((ICI / "neo4j" / "02_import.cypher").read_text(encoding="utf-8"))
+    out.append(f"\n################ 1. Import (02_import.cypher, LOAD CSV) : {time.time() - d:.1f} s")
+    out.append(cypher("MATCH (n) RETURN labels(n)[0] AS etiquette, count(*) AS noeuds ORDER BY etiquette;\n"
+                      "MATCH ()-[r:A_RESERVE]->() RETURN count(r) AS reservations_confirmees;").strip())
+
+    # Le passager qui a le plus de trajets confirmés
+    compte = {}
+    for p, _, _ in reservations:
+        compte[p] = compte.get(p, 0) + 1
+    moi = min(compte, key=lambda k: (-compte[k], int(k)))
+    reco = (ICI / "neo4j" / "03_recommandation.cypher").read_text(encoding="utf-8")
+    cypher(reco, "--param", f"id=>{moi}")  # première exécution : plan compilé et mis en cache
+    out.append(f"\n################ 2. Recommandation pour le passager {moi} ({compte[moi]} trajets confirmés), "
+               "seconde exécution")
+    out.append(cypher(reco, "--format", "verbose", "--param", f"id=>{moi}").strip())
+    out.append("(temps du serveur : lignes « ready to start consuming query after … ms »)")
+
+    out.append("\n################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql), seconde exécution")
+    sql = (ICI / "neo4j" / "04_reco_oracle.sql").read_text(encoding="utf-8").replace("&1", moi)
+    texte = "SET LINESIZE 160 PAGESIZE 50\nCOLUMN site FORMAT A10\n" + sql.replace("SET TIMING ON", "") + "\n"
+    for i in range(2):
+        r = subprocess.run(["docker", "exec", "-i", "-e", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8", ORACLE,
+                            "sqlplus", "-S", "-L", "covoit/covoit@//localhost:1521/FREEPDB1"],
+                           input=(texte if i == 0 else "SET TIMING ON\n" + texte) + "EXIT\n",
+                           capture_output=True, encoding="utf-8")
+    out.append(r.stdout.strip())
+    ecrire_sortie("neo4j", debut, "\n".join(out) + "\n", r.returncode)
+
+
+def lancer(moteur, conteneur=None):
+    global ORACLE
+    ORACLE = conteneur or ORACLE
+    {"mongo": mongo, "redis": redis, "neo4j": neo4j}[moteur]()

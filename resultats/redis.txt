@@ -1,0 +1,19 @@
+Conteneur covoit-redis (redis:8) recréé
+
+################ 1. Cache des places libres (semaine du 08 au 14/07/2026, chargé depuis Oracle)
+  3360 trajets chargés en 0.43 s ; places libres au total : 5332
+  Script bloquer.lua chargé (exécution atomique dans Redis), SHA1 aad67140e52a0d28429f7adae8dffc18d5ac8ca9
+
+################ 2. Ruée sur les dernières places : 10 demandes d'une place par trajet, dans le désordre
+  500 demandes sur 50 trajets qui ont 90 places libres
+  acceptées : 90 ; refusées (complet) : 410 ; trajets en sur-réservation : 0
+
+################ 3. Un blocage non payé rend sa place à l'échéance
+  trajet 5456, 1 place libre (réponse = places encore libres, -1 = complet)
+  passager 1 bloque 1,5 s -> 0 ; passager 2 -> -1 ; 2 s plus tard, passager 2 -> 0
+  durée de vie restante de la clé de blocage : 599610 ms (effacement automatique, aucune tâche de purge)
+
+################ 4. Débit, comparé à la minute la plus chargée de nos données
+  20000 blocages envoyés en flux en 0.65 s, soit 30 959 par seconde, client compris (errors: 0, replies: 20000)
+  minute la plus chargée du 08/07/2026 (2026-07-08 15:53) : 19 opérations, soit 0.3 par seconde
+  mémoire utilisée par Redis : 2.29M

@@ -139,7 +139,7 @@ def main():
         sys.path.insert(0, str(RACINE / "nosql"))
         import lancer_nosql
         for moteur in nosql:
-            lancer_nosql.lancer(moteur)
+            lancer_nosql.lancer(moteur, a.conteneur)
 
 
 if __name__ == "__main__":
