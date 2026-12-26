@@ -1,0 +1,39 @@
+
+Session altered.
+
+
+Session altered.
+
+
+PL/SQL procedure successfully completed.
+
+
+Type created.
+
+
+Type body created.
+
+
+Type created.
+
+
+Type body created.
+
+
+Table created.
+
+
+14574 rows created.
+
+
+Commit complete.
+
+== Polymorphisme : la même méthode, deux calculs
+
+TYPE_OFFRE      TRAJETS SANS_MAJORATION RECETTE_MAX
+------------ ---------- --------------- -----------
+standard          10945          684989      684989
+vacances           3629          225500      270600
+
+2 rows selected.
+
