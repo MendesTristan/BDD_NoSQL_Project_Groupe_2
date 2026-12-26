@@ -250,6 +250,17 @@ def redis():
     out.append(f"  durée de vie restante de la clé de blocage : {redis_cli(f'PTTL covoit:blocages:{t}')[0]} ms "
                "(effacement automatique, aucune tâche de purge)")
 
+    out.append("\n################ 3 bis. Un blocage court ne doit pas effacer un blocage long du même trajet")
+    t2 = next(t for t, n in trajets if n == 2 and t not in cibles)
+    a = redis_cli(bloquer(t2, 1, 1, 600000))[0]
+    b = redis_cli(bloquer(t2, 2, 1, 1000))[0]
+    time.sleep(1.5)
+    c = redis_cli(bloquer(t2, 3, 1, 600000))[0]
+    d = redis_cli(bloquer(t2, 4, 1, 600000))[0]
+    out.append(f"  trajet {t2}, 2 places libres : passager 1 bloque 10 min -> {a} ; passager 2 bloque 1 s -> {b}")
+    out.append(f"  1,5 s plus tard : passager 3 -> {c} (la place du passager 2 est revenue) ; passager 4 -> {d} "
+               f"(le blocage du passager 1 tient toujours)")
+    long_tient = c == "0" and d == "-1"
     out.append("\n################ 4. Débit, comparé à la minute la plus chargée de nos données")
     n = 20000
     flux = [bloquer(t, 200000 + i, 1, 1000) for i, (t, _) in enumerate(rnd.choices(trajets, k=n))]
@@ -261,7 +272,8 @@ def redis():
     out.append(f"  minute la plus chargée du 08/07/2026 ({minute}) : {pic} opérations, soit {int(pic) / 60:.1f} par seconde")
     memoire = docker("exec", REDIS, "redis-cli", "INFO", "memory").stdout.split("used_memory_human:")[1].split()[0]
     out.append(f"  mémoire utilisée par Redis : {memoire}")
-    ecrire_sortie("redis", debut, "\n".join(out) + "\n", 0 if negatifs == 0 and acceptees == attendu else 1)
+    ecrire_sortie("redis", debut, "\n".join(out) + "\n",
+                  0 if negatifs == 0 and acceptees == attendu and long_tient else 1)
 
 
 # ---------------------------------------------------------------- Neo4j (L7)

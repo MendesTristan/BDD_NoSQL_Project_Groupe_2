@@ -35,6 +35,7 @@ capacité sous verrou.
 | Chargement du cache (trajets partant du 08 au 14/07/2026) | 3 360 trajets, 5 332 places libres, 0,38 s |
 | Ruée : 500 demandes d'une place, mélangées, sur 50 trajets qui ont 90 places libres | 90 acceptées, 410 refusées, 0 trajet en sur-réservation |
 | Blocage non payé de 1,5 s sur un trajet à 1 place | le second passager est refusé, puis accepté 2 s plus tard |
+| Blocage de 10 min puis blocage de 1 s sur un trajet à 2 places | 1,5 s plus tard, seule la place du blocage court est revenue |
 | Débit : 20 000 blocages envoyés en flux | environ 31 000 par seconde, client compris |
 | Minute la plus chargée de nos données (08/07/2026 à 15:53) | 19 opérations, soit 0,3 par seconde |
 | Mémoire utilisée | 2,3 Mo |
@@ -62,6 +63,26 @@ Le passager n'est qu'un identifiant. Import par `LOAD CSV` (`nosql/neo4j/02_impo
 Les deux moteurs rendent exactement les mêmes cinq trajets : la requête Cypher est vérifiée par le SQL. L'écart de
 temps vient de la forme de la requête : Neo4j suit les relations à partir d'un seul passager, Oracle joint
 RESERVATION trois fois avec elle-même.
+
+## Erreur corrigée, limites et pistes
+
+**Erreur corrigée dans `bloquer.lua`.** La première version donnait à la clé des blocages la durée du *dernier*
+blocage posé (`PEXPIRE` avec la durée reçue). Essai : le passager A bloque une place pour 10 minutes, puis B bloque la
+seconde pour 1 seconde. 1,5 s plus tard, la clé avait disparu avec les deux blocages. C et D obtenaient alors les
+deux places, alors que A croyait toujours tenir la sienne. Correction : la clé vit jusqu'à la fin du blocage qui
+finit le plus tard (le plus grand score de l'ensemble trié). L'essai fait désormais partie de la sortie (section
+3 bis) et l'étape échoue s'il ne passe pas.
+
+**Limites assumées.**
+
+| Limite | Conséquence | Piste |
+|---|---|---|
+| Le cache `covoit:libres` est chargé une fois depuis Oracle | une vente ou une annulation faite dans Oracle n'y est pas reportée : le cache vieillit | après chaque `COMMIT` du package, décrémenter la clé et retirer le blocage du passager (script `confirmer.lua`) ; ou recharger la clé du trajet à chaque vente |
+| La ruée est envoyée par un seul client, en file | elle montre le contrôle de capacité, pas la concurrence entre clients | lancer plusieurs `redis-cli` en parallèle, comme les deux sessions du L4 ; Redis exécute de toute façon chaque script d'un seul tenant |
+| « Oracle suffirait à notre volume » n'est pas mesuré | l'argument reste qualitatif | mesurer le débit du package Oracle (`SELECT … FOR UPDATE` puis insertion) sur les mêmes 20 000 demandes |
+| Le graphe est très peu dense : 1,2 passager par trajet en moyenne, et seulement 28 couples de passagers ont voyagé ensemble au moins deux fois | pour le passager 4822, les 5 trajets recommandés ont tous un score de 1 : leur ordre ne vient que du numéro de trajet | compléter le score par les préférences du passager (ses sites et catégories les plus fréquents), ou recommander les trajets des passagers qui réservent les mêmes catégories |
+| La comparaison de temps entre Neo4j et Oracle n'est pas à armes égales | Oracle n'a pas d'index sur `reservation.id_trajet` (L5 n'indexe que `id_passager`), et `SET TIMING` compte l'aller-retour du client | refaire la mesure Oracle avec un index sur `reservation (id_trajet, statut, id_passager)` |
+| La date « à venir » est fixée au 08/07/2026 | la requête ne vieillit pas avec la plateforme | passer la date du jour en paramètre |
 
 ## Moteurs écartés
 

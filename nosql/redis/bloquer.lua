@@ -16,5 +16,8 @@ end
 local nb = tonumber(ARGV[2])
 if pris + nb > libres then return -1 end
 redis.call('ZADD', KEYS[2], maintenant + tonumber(ARGV[3]), ARGV[1] .. ':' .. nb)
-redis.call('PEXPIRE', KEYS[2], tonumber(ARGV[3]))             -- la clé disparaît avec le dernier blocage
+-- La clé vit jusqu'à la fin du blocage qui finit le plus tard (pas du dernier posé : un blocage court
+-- poserait sinon une échéance trop proche et effacerait les blocages plus longs du même trajet).
+local fin = tonumber(redis.call('ZRANGE', KEYS[2], -1, -1, 'WITHSCORES')[2])
+redis.call('PEXPIRE', KEYS[2], fin - maintenant)
 return libres - pris - nb
