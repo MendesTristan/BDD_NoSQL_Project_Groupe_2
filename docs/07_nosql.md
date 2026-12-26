@@ -32,7 +32,7 @@ capacité sous verrou.
 
 | Essai | Résultat |
 |---|---|
-| Chargement du cache (trajets partant du 08 au 14/07/2026) | 3 360 trajets, 5 332 places libres, 0,38 s |
+| Chargement du cache (trajets partant du 08 au 14/07/2026) | 3 360 trajets, 5 332 places libres, 0,36 s |
 | Ruée : 500 demandes d'une place, mélangées, sur 50 trajets qui ont 90 places libres | 90 acceptées, 410 refusées, 0 trajet en sur-réservation |
 | Blocage non payé de 1,5 s sur un trajet à 1 place | le second passager est refusé, puis accepté 2 s plus tard |
 | Blocage de 10 min puis blocage de 1 s sur un trajet à 2 places | 1,5 s plus tard, seule la place du blocage court est revenue |
