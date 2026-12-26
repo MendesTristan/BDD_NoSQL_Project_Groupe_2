@@ -333,16 +333,37 @@ def neo4j():
     out.append(cypher(reco, "--format", "verbose", "--param", f"id=>{moi}").strip())
     out.append("(temps du serveur : lignes « ready to start consuming query after … ms »)")
 
-    out.append("\n################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql), seconde exécution")
-    sql = (ICI / "neo4j" / "04_reco_oracle.sql").read_text(encoding="utf-8").replace("&1", moi)
-    texte = "SET LINESIZE 160 PAGESIZE 50\nCOLUMN site FORMAT A10\n" + sql.replace("SET TIMING ON", "") + "\n"
-    for i in range(2):
+    out.append("\n################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql)")
+    out.append("Chaque mesure suit une première exécution (plan et blocs déjà en cache). Blocs lus = session logical reads.")
+    requete = (ICI / "neo4j" / "04_reco_oracle.sql").read_text(encoding="utf-8").replace("&1", moi)
+    lus = ("SELECT m.value AS lus FROM v$mystat m JOIN v$statname n ON n.statistic# = m.statistic#\n"
+           "WHERE n.name = 'session logical reads';\n")
+    mesure = ("COLUMN lus NEW_VALUE avant NOPRINT\n" + lus + "SET TIMING ON\n" + requete + "\nSET TIMING OFF\n"
+              "COLUMN lus PRINT\n" + lus.replace("m.value AS lus", "m.value - &avant AS blocs_lus"))
+    code = 0
+
+    def sqlplus(texte):
         r = subprocess.run(["docker", "exec", "-i", "-e", "NLS_LANG=AMERICAN_AMERICA.AL32UTF8", ORACLE,
                             "sqlplus", "-S", "-L", "covoit/covoit@//localhost:1521/FREEPDB1"],
-                           input=(texte if i == 0 else "SET TIMING ON\n" + texte) + "EXIT\n",
-                           capture_output=True, encoding="utf-8")
-    out.append(r.stdout.strip())
-    ecrire_sortie("neo4j", debut, "\n".join(out) + "\n", r.returncode)
+                           input="SET LINESIZE 170 PAGESIZE 50 VERIFY OFF\nWHENEVER SQLERROR EXIT FAILURE\n" + texte
+                           + "\nEXIT\n", capture_output=True, encoding="utf-8")
+        return r.returncode, r.stdout.strip()
+
+    index = "ix_resa_trajet_reco"
+    sqlplus(f"BEGIN EXECUTE IMMEDIATE 'DROP INDEX {index}'; EXCEPTION WHEN OTHERS THEN NULL; END;\n/")
+    for titre, avant in (("a. Sans index sur RESERVATION.id_trajet (état de la base après L5)", None),
+                         (f"b. Avec un index {index} (id_trajet, statut, id_passager)",
+                          f"CREATE INDEX {index} ON reservation (id_trajet, statut, id_passager);")):
+        if avant:
+            c, t = sqlplus(avant)
+            code = code or c
+        sqlplus(requete)  # première exécution, non mesurée
+        c, t = sqlplus(mesure)
+        code = code or c
+        out.append(f"\n######## {titre}\n{t}")
+    c, t = sqlplus(f"DROP INDEX {index};")
+    out.append(f"\n(index {index} supprimé après la mesure : il n'appartient pas au modèle)")
+    ecrire_sortie("neo4j", debut, "\n".join(out) + "\n", code or c)
 
 
 def lancer(moteur, conteneur=None):
