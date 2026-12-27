@@ -98,7 +98,7 @@ finit le plus tard (le plus grand score de l'ensemble trié). L'essai fait déso
 | Limite | Conséquence | Piste |
 |---|---|---|
 | Le cache `covoit:libres` est chargé une fois depuis Oracle | une vente ou une annulation faite dans Oracle n'y est pas reportée : le cache vieillit | après chaque `COMMIT` du package, décrémenter la clé et retirer le blocage du passager (script `confirmer.lua`) ; ou recharger la clé du trajet à chaque vente |
-| La ruée est envoyée par un seul client, en file | elle montre le contrôle de capacité, pas la concurrence entre clients | lancer plusieurs `redis-cli` en parallèle, comme les deux sessions du L4 ; Redis exécute de toute façon chaque script d'un seul tenant |
+| La ruée est envoyée par un seul client, en file | elle montre le contrôle de capacité, pas la concurrence entre clients | essai complémentaire à 16 clients ci-dessous |
 | « Oracle suffirait à notre volume » n'est pas mesuré | l'argument reste qualitatif | mesurer le débit du package Oracle (`SELECT … FOR UPDATE` puis insertion) sur les mêmes 20 000 demandes |
 | Le graphe est très peu dense : 1,2 passager par trajet en moyenne, et seulement 28 couples de passagers ont voyagé ensemble au moins deux fois | le score de covoiturage départage mal les trajets : 1 pour tous ceux proposés au passager 4822 | **traité** : affinité et départ le plus proche ajoutés au classement (voir plus haut) |
 | La comparaison avec Oracle se faisait sans index sur `reservation.id_trajet` | Oracle était peut-être désavantagé | **traité** : mesure refaite avec un index, en blocs lus ; le temps ne change pas (voir plus haut) |
@@ -112,6 +112,17 @@ finit le plus tard (le plus grand score de l'ensemble trié). L'essai fait déso
 - **Cassandra** conviendrait à un historique massif de consultations, que nos données ne contiennent pas.
 
 ## Vérification indépendante du L7 · Hajji Wajdi
+
+### Dernière place avec 16 clients
+
+Lancer `python nosql/test_concurrence_redis.py` avec Docker. Le test démarre un conteneur Redis 8
+sans réseau, charge le script Lua du projet et initialise le trajet 5456 avec une place comme dans
+l’essai d’expiration. Seize processus attendent le même signal avant de lancer chacun un `redis-cli`
+avec un identifiant distinct. Le script exige une réponse 0, quinze réponses −1 et un seul membre
+dans l’ensemble trié (`ZCARD`). Ces trois conditions sont vérifiées le 27/12/2026. Le conteneur est
+ensuite supprimé. Cet essai ne couvre pas une modification simultanée du stock dans Oracle.
+
+### Contrôle des données et du classement
 
 Depuis la racine, lancer `python nosql/verifier_l7.py` (bibliothèque standard, sans Docker).
 Le script lit le ZIP, fusionne les passagers par courriel normalisé comme en L2 et filtre les réservations
