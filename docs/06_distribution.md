@@ -40,7 +40,7 @@ Le prédicat est garanti par chaque site : un trajet de Grenoble inséré dans l
 ### Requêtes distribuées
 
 - **C5 sur la vue globale** : le même chiffre d'affaires que sur la base centrale (Bordeaux 3 498 647, Grenoble 1 746 325, Rennes 2 473 852). Le plan montre trois opérations `REMOTE` : le filtre `statut = 'CONFIRMEE'` est exécuté sur chaque site, mais la somme est calculée au siège.
-- **C5 réécrit pour agréger sur chaque site** : le `SUM` figure dans le SQL distant, chaque site renvoie une ligne. Volume reçu par le siège (statistique `bytes received via SQL*Net from dblink`) : **1 937 091 octets** par la vue globale, **1 800 octets** en agrégeant sur les sites. Les requêtes de pilotage du siège sont donc écrites pour faire le travail sur les sites.
+- **C5 réécrit pour agréger sur chaque site** : le `SUM` figure dans le SQL distant, chaque site renvoie une ligne. Volume reçu par le siège (statistique `bytes received via SQL*Net from dblink`) : **1 937 058 octets** par la vue globale, **1 800 octets** en agrégeant sur les sites. Les requêtes de pilotage du siège sont donc écrites pour faire le travail sur les sites.
 - **Requête d'un site** : l'agent de Rennes n'utilise que `LIEN_RENNES` (88 160 réservations).
 - **Requête qui traverse les sites** : l'historique du passager 4822, rattaché à Grenoble, réunit 29 réservations de Grenoble, 3 de Rennes et 2 de Bordeaux ; elle interroge les trois sites.
 
@@ -97,7 +97,7 @@ Le conteneur de `rs_grenoble` est arrêté pendant que le routeur reçoit des re
 | Requête | Pendant la panne | Après la reprise |
 |---|---|---|
 | Réservations de Rennes (un shard) | 88 160 documents | 88 160 |
-| Réservations de Grenoble | échec `FailedToSatisfyReadPreference` après 15 s | 61 983 |
+| Réservations de Grenoble | échec après 15 à 16 s : `MaxTimeMSExpired` (relance du 27/12) ou `FailedToSatisfyReadPreference` (relance précédente) | 61 983 |
 | Historique du passager 4822 (trois shards) | échec `FailedToSatisfyReadPreference` | 34 |
 | Le même avec `allowPartialResults` | échec également : le shard n'a plus aucun membre | 34 |
 

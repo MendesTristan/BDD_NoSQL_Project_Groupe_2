@@ -7,7 +7,7 @@ Session altered.
 
 PL/SQL procedure successfully completed.
 
-Elapsed: 00:00:00.09
+Elapsed: 00:00:00.10
 == Lignes lues dans les fichiers
 
    AGENCES  PASSAGERS    TRAJETS RESERVATIONS
@@ -16,71 +16,71 @@ Elapsed: 00:00:00.09
 
 1 row selected.
 
-Elapsed: 00:00:01.60
+Elapsed: 00:00:01.85
 
 4 rows created.
 
-Elapsed: 00:00:00.07
+Elapsed: 00:00:00.06
 
 4 rows created.
 
-Elapsed: 00:00:00.45
+Elapsed: 00:00:00.40
 == Défaut 1 : doublons de personnes (casse, espaces) -> fusion sur le plus petit identifiant
 
 20330 rows created.
 
-Elapsed: 00:00:00.76
+Elapsed: 00:00:00.86
 
 342857 rows created.
 
-Elapsed: 00:00:04.62
-
-Commit complete.
-
-Elapsed: 00:00:00.00
-
-Table created.
-
-Elapsed: 00:00:03.77
-== Défaut 2 : opérations non valides -> rejet tracé avec son motif
-
-304 rows created.
-
-Elapsed: 00:00:00.28
-
-2661 rows created.
-
-Elapsed: 00:00:00.16
-
-275494 rows created.
-
-Elapsed: 00:00:02.75
+Elapsed: 00:00:08.46
 
 Commit complete.
 
 Elapsed: 00:00:00.01
+
+Table created.
+
+Elapsed: 00:00:02.19
+== Défaut 2 : opérations non valides -> rejet tracé avec son motif
+
+304 rows created.
+
+Elapsed: 00:00:00.14
+
+2661 rows created.
+
+Elapsed: 00:00:00.11
+
+275494 rows created.
+
+Elapsed: 00:00:03.09
+
+Commit complete.
+
+Elapsed: 00:00:00.00
 == Compteur de places confirmées (dénormalisation)
 
 211961 rows merged.
 
-Elapsed: 00:00:04.16
+Elapsed: 00:00:06.31
 == Défauts 3 à 6 : lignes conservées et signalées
 
 23 rows created.
 
-Elapsed: 00:00:00.14
+Elapsed: 00:00:00.05
 
 59 rows created.
 
-Elapsed: 00:00:00.03
+Elapsed: 00:00:00.00
 
 107 rows created.
 
-Elapsed: 00:00:00.14
+Elapsed: 00:00:00.11
 
 6 rows created.
 
-Elapsed: 00:00:00.20
+Elapsed: 00:00:00.13
 
 Commit complete.
 
