@@ -55,7 +55,7 @@ Le passager n'est qu'un identifiant. Import par `LOAD CSV` (`nosql/neo4j/02_impo
 
 **Classement.** Trois critères, dans l'ordre :
 1. le **score de covoiturage** : le nombre de trajets partagés avec les passagers qui ont réservé le trajet proposé ;
-2. l'**affinité** : combien de mes trajets passés ont le même site et la même catégorie que le trajet proposé ;
+2. l'**affinité** : combien de mes trajets confirmés ont le même site et la même catégorie que le trajet proposé ;
 3. le **départ le plus proche**.
 
 La première version s'arrêtait au score. Comme le graphe est peu dense (voir les limites), tous les trajets proposés
@@ -110,3 +110,24 @@ finit le plus tard (le plus grand score de l'ensemble trié). L'essai fait déso
   contiennent rien à chercher. La recherche par site, catégorie, jour et places libres est servie par l'index
   composé d'Oracle (Q2 du L5 : 3 369 → 44 blocs).
 - **Cassandra** conviendrait à un historique massif de consultations, que nos données ne contiennent pas.
+
+## Vérification indépendante du L7 · Hajji Wajdi
+
+Depuis la racine, lancer `python nosql/verifier_l7.py` (bibliothèque standard, sans Docker).
+Le script lit le ZIP, fusionne les passagers par courriel normalisé comme en L2 et filtre les réservations
+valides confirmées. Il retrouve les 5 332 places libres de la semaine et les 90 places des 50 trajets
+testés. Il vérifie la capacité théorique, sans simuler les expirations ni mesurer le débit de Redis.
+
+Pour le passager 4822, le script recalcule les cinq premiers trajets et compare, rang par rang,
+identifiant, places libres, score et affinité avec les trois sorties de `resultats/neo4j.txt`.
+Un écart arrête le contrôle. La date du 8 juillet filtre les candidats en SQL et en Cypher.
+Les trajets communs et l’affinité utilisent en revanche les 31 trajets confirmés, dont six départs à venir.
+
+| Calcul du score et de l’affinité | Trajets proposés dans l’ordre | Affinités |
+|---|---|---|
+| 31 confirmations (sorties enregistrées) | 169222, 31839, 24042, 231476, 178249 | 8, 8, 8, 8, 8 |
+| 25 départs antérieurs au 08/07/2026 (variante Python) | 169222, 203815, 127352, 31839, 24042 | 8, 8, 8, 6, 6 |
+
+Pour présenter la recommandation comme fondée sur les voyages passés, il faudrait filtrer aussi les
+trajets communs et ceux de l’affinité dans les deux requêtes. La variante conserve le même stock final
+et les mêmes réservations candidates. Elle isole l’effet du filtre sans reconstituer les ventes connues au 8 juillet.
