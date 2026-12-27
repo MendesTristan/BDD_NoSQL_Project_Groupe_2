@@ -1,7 +1,7 @@
 Conteneur covoit-neo4j (neo4j:5.26-community) recréé
 Export Oracle : 244779 trajets, 253941 réservations confirmées (C3)
 
-################ 1. Import (02_import.cypher, LOAD CSV) : 40.7 s
+################ 1. Import (02_import.cypher, LOAD CSV) : 53.6 s
 etiquette, noeuds
 "Passager", 20269
 "Site", 3
@@ -14,14 +14,14 @@ reservations_confirmees
 | trajet | site       | categorie  | depart                 | places_libres | covoitureurs | score | affinite |
 +-------------------------------------------------------------------------------------------------------------+
 | 169222 | "Grenoble" | "week-end" | "2026-07-08T08:45:00Z" | 1             | 1            | 1     | 8        |
-| 31839  | "Grenoble" | "vacances" | "2026-07-14T10:15:00Z" | 2             | 1            | 1     | 8        |
-| 24042  | "Grenoble" | "vacances" | "2026-07-29T08:45:00Z" | 2             | 1            | 1     | 8        |
-| 231476 | "Grenoble" | "vacances" | "2026-08-02T08:30:00Z" | 1             | 1            | 1     | 8        |
-| 178249 | "Grenoble" | "week-end" | "2026-08-05T20:15:00Z" | 2             | 1            | 1     | 8        |
+| 203815 | "Grenoble" | "week-end" | "2026-12-09T13:15:00Z" | 2             | 1            | 1     | 8        |
+| 127352 | "Grenoble" | "week-end" | "2026-12-15T15:45:00Z" | 2             | 1            | 1     | 8        |
+| 31839  | "Grenoble" | "vacances" | "2026-07-14T10:15:00Z" | 2             | 1            | 1     | 6        |
+| 24042  | "Grenoble" | "vacances" | "2026-07-29T08:45:00Z" | 2             | 1            | 1     | 6        |
 +-------------------------------------------------------------------------------------------------------------+
 
 5 rows
-ready to start consuming query after 4 ms, results consumed after another 61 ms
+ready to start consuming query after 2 ms, results consumed after another 35 ms
 (temps du serveur : lignes « ready to start consuming query after … ms »)
 
 ################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql)
@@ -31,30 +31,30 @@ Chaque mesure suit une première exécution (plan et blocs déjà en cache). Blo
 TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE	AFFINITE
 ---------- ---------- ---------------- ---------------- ------------- ------------ ---------- ----------
     169222 Grenoble   week-end	       2026-07-08 08:45 	    1		 1	    1	       8
-     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       8
-     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       8
-    231476 Grenoble   vacances	       2026-08-02 08:30 	    1		 1	    1	       8
-    178249 Grenoble   week-end	       2026-08-05 20:15 	    2		 1	    1	       8
+    203815 Grenoble   week-end	       2026-12-09 13:15 	    2		 1	    1	       8
+    127352 Grenoble   week-end	       2026-12-15 15:45 	    2		 1	    1	       8
+     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       6
+     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       6
 
 Elapsed: 00:00:00.12
 
  BLOCS_LUS
 ----------
-      3580
+      3237
 
 ######## b. Avec un index ix_resa_trajet_reco (id_trajet, statut, id_passager)
 TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE	AFFINITE
 ---------- ---------- ---------------- ---------------- ------------- ------------ ---------- ----------
     169222 Grenoble   week-end	       2026-07-08 08:45 	    1		 1	    1	       8
-     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       8
-     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       8
-    231476 Grenoble   vacances	       2026-08-02 08:30 	    1		 1	    1	       8
-    178249 Grenoble   week-end	       2026-08-05 20:15 	    2		 1	    1	       8
+    203815 Grenoble   week-end	       2026-12-09 13:15 	    2		 1	    1	       8
+    127352 Grenoble   week-end	       2026-12-15 15:45 	    2		 1	    1	       8
+     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       6
+     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       6
 
-Elapsed: 00:00:00.14
+Elapsed: 00:00:00.07
 
  BLOCS_LUS
 ----------
-      1948
+      1593
 
 (index ix_resa_trajet_reco supprimé après la mesure : il n'appartient pas au modèle)

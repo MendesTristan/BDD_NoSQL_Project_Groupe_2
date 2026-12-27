@@ -384,7 +384,7 @@ Remote SQL Information (identified by operation id):
 27 rows selected.
 
 == Volume reçu par le siège : vue globale contre agrégation sur chaque site (statistique « bytes received via SQL*Net from dblink »)
-somme sur la vue globale                         1,937,091 octets reçus
+somme sur la vue globale                         1,937,058 octets reçus
 somme calculée sur chaque site                       1,800 octets reçus
 
 PL/SQL procedure successfully completed.

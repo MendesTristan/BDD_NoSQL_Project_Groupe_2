@@ -48,7 +48,7 @@ Documents : reservations 275494, reservations_hachees 275494
     Une réservation par son identifiant                  SHARD_MERGE       1 docs   shards : rs_bordeaux, rs_grenoble, rs_rennes
     Historique d'un passager (4822, trois sites)         SHARD_MERGE      34 docs   shards : rs_bordeaux, rs_grenoble, rs_rennes
   covoit.reservations_hachees
-    Passagers d'un trajet (manifeste du conducteur)      SHARD_MERGE       4 docs   shards : rs_rennes, rs_bordeaux, rs_grenoble
+    Passagers d'un trajet (manifeste du conducteur)      SHARD_MERGE       4 docs   shards : rs_bordeaux, rs_rennes, rs_grenoble
     Réservations confirmées d'un site (agent de Rennes)  SHARD_MERGE   81326 docs   shards : rs_bordeaux, rs_rennes, rs_grenoble
     Une réservation par son identifiant                  SINGLE_SHARD      1 docs   shards : rs_grenoble
     Historique d'un passager (4822, trois sites)         SHARD_MERGE      34 docs   shards : rs_bordeaux, rs_grenoble, rs_rennes
@@ -61,12 +61,12 @@ Documents : reservations 275494, reservations_hachees 275494
 
 ################ 6. Panne d'un shard et reprise
 == PANNE : rs_grenoble arrêté
-  Agent de Rennes : réservations de Rennes (un seul shard)     88160   (2293 ms)
-  Agent de Grenoble : réservations de Grenoble               ÉCHEC FailedToSatisfyReadPreference (15019 ms)
-  Historique du passager 4822 (trois shards)                 ÉCHEC FailedToSatisfyReadPreference (15010 ms)
-  Le même, avec allowPartialResults                          ÉCHEC FailedToSatisfyReadPreference (15011 ms)
+  Agent de Rennes : réservations de Rennes (un seul shard)     88160   (2087 ms)
+  Agent de Grenoble : réservations de Grenoble               ÉCHEC MaxTimeMSExpired (16361 ms)
+  Historique du passager 4822 (trois shards)                 ÉCHEC FailedToSatisfyReadPreference (15380 ms)
+  Le même, avec allowPartialResults                          ÉCHEC FailedToSatisfyReadPreference (15003 ms)
 == REPRISE : rs_grenoble redémarré
-  Agent de Rennes : réservations de Rennes (un seul shard)     88160   (2913 ms)
-  Agent de Grenoble : réservations de Grenoble                 61983   (2631 ms)
-  Historique du passager 4822 (trois shards)                      34   (26 ms)
-  Le même, avec allowPartialResults                               34   (11 ms)
+  Agent de Rennes : réservations de Rennes (un seul shard)     88160   (1919 ms)
+  Agent de Grenoble : réservations de Grenoble                 61983   (3412 ms)
+  Historique du passager 4822 (trois shards)                      34   (322 ms)
+  Le même, avec allowPartialResults                               34   (47 ms)

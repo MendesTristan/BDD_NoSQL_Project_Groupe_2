@@ -26,9 +26,9 @@ Le texte des requêtes est écrit une seule fois (table PERF_REQUETE) ; un marqu
 
 | N° | Plan avant | Blocs avant | Optimisation | Plan après | Blocs après | Gain |
 |---|---|---:|---|---|---:|---:|
-| Q1 | `TABLE ACCESS FULL RESERVATION` (1 719 blocs pour 34 lignes) | 1 795 | index `IX_RESA_PASSAGER (id_passager)` | `INDEX RANGE SCAN IX_RESA_PASSAGER` (3 blocs) puis accès par ROWID | 110 | × 16 |
-| Q2 | `TABLE ACCESS FULL TRAJET` (3 359 blocs pour 20 lignes) | 3 369 | index composé `IX_TRAJET_RECHERCHE (id_agence, code_categorie, debut)` | `INDEX RANGE SCAN IX_TRAJET_RECHERCHE` (22 blocs) | 44 | × 77 |
-| Q3 | deux `TABLE ACCESS FULL` et deux `HASH JOIN` (21 706 réservations agrégées) | 5 092 | vue matérialisée `MV_ACTIVITE_MOIS` avec réécriture de requête | `MAT_VIEW REWRITE ACCESS FULL MV_ACTIVITE_MOIS` | 2 | × 2 546 |
+| Q1 | `TABLE ACCESS FULL RESERVATION` (1 703 blocs pour 34 lignes) | 1 779 | index `IX_RESA_PASSAGER (id_passager)` | `INDEX RANGE SCAN IX_RESA_PASSAGER` (3 blocs) puis accès par ROWID | 110 | × 16 |
+| Q2 | `TABLE ACCESS FULL TRAJET` (3 372 blocs pour 20 lignes) | 3 382 | index composé `IX_TRAJET_RECHERCHE (id_agence, code_categorie, debut)` | `INDEX RANGE SCAN IX_TRAJET_RECHERCHE` (22 blocs) | 44 | × 77 |
+| Q3 | deux `TABLE ACCESS FULL` et deux `HASH JOIN` (21 706 réservations agrégées) | 5 089 | vue matérialisée `MV_ACTIVITE_MOIS` avec réécriture de requête | `MAT_VIEW REWRITE ACCESS FULL MV_ACTIVITE_MOIS` | 2 | × 2 545 |
 
 ### Justification des choix
 
@@ -38,7 +38,7 @@ Le texte des requêtes est écrit une seule fois (table PERF_REQUETE) ; un marqu
 
 **Q3 · vue matérialisée plutôt que partitionnement.** La vue agrège RESERVATION × TRAJET × AGENCE par site, mois et statut : 144 lignes au lieu de 275 494. La requête du tableau de bord n'est pas modifiée : l'optimiseur la réécrit lui-même sur la vue (`ENABLE QUERY REWRITE`). Un partitionnement de TRAJET par mois aurait réduit la lecture de TRAJET aux deux mois d'été, mais il aurait laissé la jointure et l'agrégation de 21 706 réservations à chaque affichage.
 
-**Rafraîchissement à la demande.** La vue est en `REFRESH COMPLETE ON DEMAND`, rafraîchie chaque nuit ; le rafraîchissement complet mesuré prend 0,7 s. Un rafraîchissement `ON COMMIT` aurait ajouté du travail et un verrou sur la vue à chaque réservation, précisément pendant le pic. Le risque d'un chiffre périmé est écarté par `QUERY_REWRITE_INTEGRITY = ENFORCED` (valeur par défaut, vérifiée) : dès qu'une réservation est validée, la vue devient périmée, l'optimiseur cesse de l'utiliser et la requête retombe sur les tables, plus lente mais exacte.
+**Rafraîchissement à la demande.** La vue est en `REFRESH COMPLETE ON DEMAND`, rafraîchie chaque nuit ; le rafraîchissement complet mesuré prend 0,5 s. Un rafraîchissement `ON COMMIT` aurait ajouté du travail et un verrou sur la vue à chaque réservation, précisément pendant le pic. Le risque d'un chiffre périmé est écarté par `QUERY_REWRITE_INTEGRITY = ENFORCED` (valeur par défaut, vérifiée) : dès qu'une réservation est validée, la vue devient périmée, l'optimiseur cesse de l'utiliser et la requête retombe sur les tables, plus lente mais exacte.
 
 **Coût des index.** Chaque index ajoute une écriture à chaque réservation (IX_RESA_PASSAGER) ou à chaque création de trajet (IX_TRAJET_RECHERCHE). Le rapport lectures/écritures de la plateforme (recherches et consultations bien plus nombreuses que les réservations) justifie ce coût ; l'index sur RESERVATION.id_trajet n'a pas été créé, car le contrôle de capacité passe par le compteur de TRAJET (L3, L4).
 

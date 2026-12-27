@@ -100,12 +100,12 @@ Le gain est mesuré par l'étape Oracle 05 : elle compte les blocs lus (statisti
 
 | Lecture | Avec le compteur | Sans compteur |
 | --- | --- | --- |
-| Places prises sur un trajet (le plus réservé : 6 places) | 3 blocs | 1 724 blocs sans index sur `reservation.id_trajet` ; 3 blocs avec un index dédié |
-| Trajets « vacances » de Bordeaux du 11/07/2026 ayant au moins une place libre (47 trajets) | 3 351 blocs | 5 061 blocs |
+| Places prises sur un trajet (le plus réservé : 6 places) | 3 blocs | 1 709 blocs sans index sur `reservation.id_trajet` ; 3 blocs avec un index dédié |
+| Trajets « vacances » de Bordeaux du 11/07/2026 ayant au moins une place libre (47 trajets) | 3 380 blocs | 5 075 blocs |
 
 Ces mesures sont prises à l'étape 05, sur une base où les index de L5 n'existent pas encore : c'est ce que donne un enchaînement complet des étapes. Pour un seul trajet, le compteur ne gagne rien face à un index dédié sur `reservation (id_trajet, statut, nb_places)` (3 blocs dans les deux cas). Son intérêt est ailleurs :
 
-- **La recherche de places libres.** Sans compteur, il faut sommer les réservations de tous les trajets candidats : 5 061 blocs contre 3 351, sans index dans les deux cas. Surtout, le compteur rend le critère « une place libre » (`capacite - places_confirmees >= 1`) lisible dans la seule table TRAJET. En L5, la requête Q2 en profite : avec l'index `ix_trajet_recherche`, elle tombe à 44 blocs, sans aucune jointure sur les réservations (`docs/05_performance_securite.md`).
+- **La recherche de places libres.** Sans compteur, il faut sommer les réservations de tous les trajets candidats : 5 075 blocs contre 3 380, sans index dans les deux cas. Surtout, le compteur rend le critère « une place libre » (`capacite - places_confirmees >= 1`) lisible dans la seule table TRAJET. En L5, la requête Q2 en profite : avec l'index `ix_trajet_recherche`, elle tombe à 44 blocs, sans aucune jointure sur les réservations (`docs/05_performance_securite.md`).
 - **Le verrouillage.** Le contrôle de capacité verrouille une seule ligne, celle du trajet, avant d'écrire (L4). Avec une somme, il faudrait verrouiller toutes les réservations du trajet, et une nouvelle réservation pourrait se glisser entre la lecture et l'écriture.
 
 Après chargement ou après les essais de L4, cette requête doit retourner zéro écart.

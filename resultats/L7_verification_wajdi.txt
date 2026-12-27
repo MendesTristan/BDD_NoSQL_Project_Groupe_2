@@ -1,0 +1,105 @@
+L7 · Hajji Wajdi · 27/12/2026
+Oracle Free (gvenzl/oracle-free:23-slim-faststart), Redis 8 et Neo4j 5.26 Community
+Copie temporaire, noms des conteneurs et du réseau isolés.
+python executer.py --conteneur covoit-wajdi-l78 00 01 02 08 redis neo4j
+
+Conteneur covoit-wajdi-redis (redis:8) recréé
+
+################ 1. Cache des places libres (semaine du 08 au 14/07/2026, chargé depuis Oracle)
+  3360 trajets chargés en 0.25 s ; places libres au total : 5332
+  Script bloquer.lua chargé (exécution atomique dans Redis), SHA1 6f88613b3026d762ad7f3952b624edd2a5d25151
+
+################ 2. Ruée sur les dernières places : 10 demandes d'une place par trajet, dans le désordre
+  500 demandes sur 50 trajets qui ont 90 places libres
+  acceptées : 90 ; refusées (complet) : 410 ; trajets en sur-réservation : 0
+
+################ 3. Un blocage non payé rend sa place à l'échéance
+  trajet 5456, 1 place libre (réponse = places encore libres, -1 = complet)
+  passager 1 bloque 1,5 s -> 0 ; passager 2 -> -1 ; 2 s plus tard, passager 2 -> 0
+  durée de vie restante de la clé de blocage : 599783 ms (effacement automatique, aucune tâche de purge)
+
+################ 3 bis. Un blocage court ne doit pas effacer un blocage long du même trajet
+  trajet 5899, 2 places libres : passager 1 bloque 10 min -> 1 ; passager 2 bloque 1 s -> 0
+  1,5 s plus tard : passager 3 -> 0 (la place du passager 2 est revenue) ; passager 4 -> -1 (le blocage du passager 1 tient toujours)
+
+################ 4. Débit, comparé à la minute la plus chargée de nos données
+  20000 blocages envoyés en flux en 1.01 s, soit 19 782 par seconde, client compris (errors: 0, replies: 20000)
+  minute la plus chargée du 08/07/2026 (2026-07-08 15:53) : 19 opérations, soit 0.3 par seconde
+  mémoire utilisée par Redis : 2.29M
+
+Conteneur covoit-wajdi-neo4j (neo4j:5.26-community) recréé
+Export Oracle : 244779 trajets, 253941 réservations confirmées (C3)
+
+################ 1. Import (02_import.cypher, LOAD CSV) : 81.8 s
+etiquette, noeuds
+"Passager", 20269
+"Site", 3
+"Trajet", 244779
+reservations_confirmees
+253941
+
+################ 2. Recommandation pour le passager 4822 (31 trajets confirmés), seconde exécution
++-------------------------------------------------------------------------------------------------------------+
+| trajet | site       | categorie  | depart                 | places_libres | covoitureurs | score | affinite |
++-------------------------------------------------------------------------------------------------------------+
+| 169222 | "Grenoble" | "week-end" | "2026-07-08T08:45:00Z" | 1             | 1            | 1     | 8        |
+| 31839  | "Grenoble" | "vacances" | "2026-07-14T10:15:00Z" | 2             | 1            | 1     | 8        |
+| 24042  | "Grenoble" | "vacances" | "2026-07-29T08:45:00Z" | 2             | 1            | 1     | 8        |
+| 231476 | "Grenoble" | "vacances" | "2026-08-02T08:30:00Z" | 1             | 1            | 1     | 8        |
+| 178249 | "Grenoble" | "week-end" | "2026-08-05T20:15:00Z" | 2             | 1            | 1     | 8        |
++-------------------------------------------------------------------------------------------------------------+
+
+5 rows
+ready to start consuming query after 3 ms, results consumed after another 56 ms
+(temps du serveur : lignes « ready to start consuming query after … ms »)
+
+################ 3. La même recommandation en SQL dans Oracle (04_reco_oracle.sql)
+Chaque mesure suit une première exécution (plan et blocs déjà en cache). Blocs lus = session logical reads.
+
+######## a. Sans index sur RESERVATION.id_trajet (état de la base après L5)
+TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE	AFFINITE
+---------- ---------- ---------------- ---------------- ------------- ------------ ---------- ----------
+    169222 Grenoble   week-end	       2026-07-08 08:45 	    1		 1	    1	       8
+     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       8
+     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       8
+    231476 Grenoble   vacances	       2026-08-02 08:30 	    1		 1	    1	       8
+    178249 Grenoble   week-end	       2026-08-05 20:15 	    2		 1	    1	       8
+
+Elapsed: 00:00:00.14
+
+ BLOCS_LUS
+----------
+      3617
+
+######## b. Avec un index ix_resa_trajet_reco (id_trajet, statut, id_passager)
+TRAJET SITE       CATEGORIE        DEPART		PLACES_LIBRES COVOITUREURS	SCORE	AFFINITE
+---------- ---------- ---------------- ---------------- ------------- ------------ ---------- ----------
+    169222 Grenoble   week-end	       2026-07-08 08:45 	    1		 1	    1	       8
+     31839 Grenoble   vacances	       2026-07-14 10:15 	    2		 1	    1	       8
+     24042 Grenoble   vacances	       2026-07-29 08:45 	    2		 1	    1	       8
+    231476 Grenoble   vacances	       2026-08-02 08:30 	    1		 1	    1	       8
+    178249 Grenoble   week-end	       2026-08-05 20:15 	    2		 1	    1	       8
+
+Elapsed: 00:00:00.19
+
+ BLOCS_LUS
+----------
+      1970
+
+(index ix_resa_trajet_reco supprimé après la mesure : il n'appartient pas au modèle)
+
+python nosql/verifier_l7.py
+OK C3 : 253941
+OK Redis (trajets, places) : (3360, 5332)
+OK Ruée théorique (acceptées, refusées) : (90, 410)
+OK Neo4j (trajets, passagers) : (244779, 20269)
+OK Nombre de lignes des trois classements : 15
+OK Neo4j (trajet, libres, score, affinité) : [(169222, 1, 1, 8), (31839, 2, 1, 8), (24042, 2, 1, 8), (231476, 1, 1, 8), (178249, 2, 1, 8)]
+OK Oracle (trajet, libres, score, affinité) : [(169222, 1, 1, 8), (31839, 2, 1, 8), (24042, 2, 1, 8), (231476, 1, 1, 8), (178249, 2, 1, 8)]
+OK Oracle avec index (trajet, libres, score, affinité) : [(169222, 1, 1, 8), (31839, 2, 1, 8), (24042, 2, 1, 8), (231476, 1, 1, 8), (178249, 2, 1, 8)]
+Passager 4822 : 25 départs avant le 2026-07-08 sur 31.
+OK Départs passés (passager 4822) : 25
+OK Score et affinité sur les seuls départs passés : [(169222, 1, 1, 8), (203815, 2, 1, 8), (127352, 2, 1, 8), (31839, 2, 1, 6), (24042, 2, 1, 6)]
+
+python nosql/test_concurrence_redis.py
+OK Redis : 16 clients, 1 place, 1 acceptation, 15 refus, 1 blocage actif.

@@ -29,9 +29,10 @@ avec les valeurs C1 à C9 en tête et une capture d'écran par valeur de contrô
 
 | Membre | Livrables |
 |---|---|
-| Tristan | mise en place du dépôt et du lanceur, L1, L2, preuves mesurées du L3, intégration et vérification de la chaîne complète, L7 (Redis, Neo4j), bonus objet |
+| Tristan | mise en place du dépôt et du lanceur, L1, L2, preuves mesurées du L3, intégration et vérification de la chaîne complète, L7 (Redis, Neo4j), bonus objet, rapport |
 | Nizar | correction de R01 et R04, L3 (fichier à plat et normalisation), L4 |
-| Riham | L5, L6 |
+| Riham | sorties du L4, L5, L6 |
+| Hajji Wajdi | vérification indépendante du L7 (recalcul sur le ZIP, test Redis à 16 clients), L8 (ADR-01 et ADR-02) |
 
 ## Tristan
 
@@ -75,13 +76,41 @@ avec les valeurs C1 à C9 en tête et une capture d'écran par valeur de contrô
 | 26/12/2026 | L7 Neo4j | La recommandation du passager 4822 donne 5 trajets qui ont tous un score de 1 : leur ordre ne vient que du numéro de trajet. Mesure dans Oracle : 1,2 passager par trajet en moyenne, et seulement 28 couples de passagers ont voyagé ensemble au moins deux fois. Nos données contiennent très peu de liens entre passagers. | Ajout d'un deuxième critère, l'affinité : le nombre de ses trajets passés de même site et de même catégorie. |
 | 26/12/2026 | L7 Neo4j | Impasse : en listant les 30 premiers candidats, 18 ont la même affinité, 8 (son historique compte 8 trajets Grenoble vacances et 8 Grenoble week-end). L'ordre retombait encore sur le numéro de trajet. | Troisième critère : le départ le plus proche. Résultat : 169222, 31839, 24042, 231476, 178249, tous Grenoble vacances ou week-end ; le trajet Rennes événement sort du classement. Neo4j et Oracle rendent les mêmes 5 trajets dans le même ordre. |
 | 26/12/2026 | L7 Neo4j | La comparaison avec Oracle était faite sans index sur `reservation.id_trajet`. | Mesure refaite avec un index `(id_trajet, statut, id_passager)` : 3 580 → 1 948 blocs lus, mais le temps ne bouge pas (0,12 s contre 0,14 s, les blocs sont déjà en mémoire). L'écart avec Neo4j (65 ms) vient des trois auto-jointures, pas de l'index. L'index de test est supprimé après la mesure. |
+| 27/12/2026 | Git | Relecture de la pull request #9 de Wajdi : `nosql/verifier_l7.py` relancé, tous les contrôles passent ; les critères correspondent à ceux de `lancer_nosql.py`. Son test à 16 clients ne se relance pas chez moi : `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` (Docker Desktop arrêté). | Docker Desktop redémarré, test relancé : 1 acceptation, 15 refus. |
+| 27/12/2026 | L7 Neo4j | Wajdi a relevé que l'historique du passager 4822 compte 6 départs encore à venir au 08/07/2026 : la recommandation « les passagers qui ont voyagé avec vous » s'appuyait aussi sur des voyages pas encore faits. | Les deux requêtes (Cypher et SQL) ne comptent plus que les départs passés, pour les trajets partagés comme pour l'affinité. Nouveau classement : 169222, 203815, 127352, 31839, 24042, identique dans Neo4j, Oracle et le recalcul Python. |
+| 27/12/2026 | données | Après la relecture, `git status` affiche 17 fichiers supprimés (` D docs/07_nosql.md`, ` D rapport/Rapport_projet_groupe02.docx`…), sans aucune commande de ma part : même symptôme que l'archive du 24/12. Le dépôt est dans un dossier synchronisé par OneDrive. | `git restore docs nosql rapport` : rien n'est perdu, tout était commité. Le dépôt doit être déplacé hors de OneDrive. |
+| 27/12/2026 | rendu | Le sujet exige des scripts « qui s'exécutent dans l'ordre indiqué » : aucun fichier du dépôt n'indiquait cet ordre. | `README.md` : prérequis, les deux commandes, le rôle de chaque étape. |
+| 27/12/2026 | rapport | Le rapport dépassait 30 pages, pour une limite de 12 hors annexes. | Un tableau par livrable (décisions, mesures, résultats), une courte justification par décision, toutes les captures en annexe. |
 
 ## Nizar
 
 | Date | Étape | Fait, erreur ou décision | Résolution |
 |---|---|---|---|
+| 24/12/2026 | L2 | R01 comptait aussi des trajets hors des trois sites, et l'énoncé de R04 était ambigu (sortie à 0 ligne). | Filtre sur les trois sites dans R01, question de R04 reformulée ; sorties régénérées. |
+| 24/12/2026 | L3 | Le fichier à plat doit garder une ligne par réservation valide sans perdre les doublons de passagers. | `03_normalisation.py` lit directement le ZIP : 275 494 lignes, 304 rejets, 60 identifiants fusionnés gardés dans PASSAGER_ALIAS. |
+| 24/12/2026 | L3 | `id_groupe → id_passager` paraît fausse sur les identifiants bruts : 8 groupes ont deux passagers. | Ce sont des doublons d'une même personne : après la fusion par adresse, 0 violation ; RG11 est conservée. |
+| 24/12/2026 | L3 | Décision : RESERVATION reste une seule table, sans séparer réservations individuelles et groupées. | La décomposition théorique en BCNF est documentée ; le modèle L1 garde la jointure externe sur le groupe. |
+| 25/12/2026 | L4 | Le trigger de règles ne peut pas relire RESERVATION pour calculer l'occupation (table en mutation). | Le trigger met à jour le compteur `places_confirmees` de TRAJET, verrouillé par `FOR UPDATE` dans l'ordre des identifiants. |
+| 25/12/2026 | L4 | Essai d'un groupe qui dépasse la capacité : `ORA-20042: Capacité dépassée pour le trajet -1`. | Résultat attendu : `ROLLBACK TO debut_groupe` annule aussi la première étape ; 0 groupe enregistré. |
+| 25/12/2026 | L4 | Anomalie reproduite à deux sessions sans verrou : « Sans verrou : 2 ventes pour 1 place ». | Avec `SELECT ... FOR UPDATE`, la session B attend puis reçoit `ORA-20042` : 1 vente pour 1 place. |
 
 ## Riham
 
 | Date | Étape | Fait, erreur ou décision | Résolution |
 |---|---|---|---|
+| 25/12/2026 | L4 | Sorties de la fiabilité et de la concurrence à conserver comme preuves. | `resultats/06_fiabilite.txt` et `07_concurrence.txt` commités. |
+| 25/12/2026 | L5 | `DBMS_AUDIT_MGMT.FLUSH_UNIFIED_AUDIT_TRAIL` échoue : `PLS-00302` (procédure absente d'Oracle 23ai, qui écrit la trace immédiatement). | Appel supprimé ; la trace est relue directement dans UNIFIED_AUDIT_TRAIL. |
+| 25/12/2026 | L5 | Relance : `ORA-46361` au `DROP AUDIT POLICY`, la politique activée `BY <compte>` n'est pas désactivée par un simple `NOAUDIT POLICY`. | 00 et 09 désactivent la politique compte par compte avant de la supprimer. |
+| 25/12/2026 | L5 | Décision : vue matérialisée plutôt que partitionnement pour le tableau de bord (Q3). | 5 089 → 2 blocs ; rafraîchissement à la demande et `QUERY_REWRITE_INTEGRITY = ENFORCED`. |
+| 25/12/2026 | L6 | La procédure de panne ne compile pas quand Grenoble est injoignable : `ORA-04052: error occurred when looking up remote object COVOIT_GRENOBLE.RESERVATION@LIEN_GRENOBLE`, puis `ORA-12541`. | Les écritures vers un site qui peut être en panne passent par du SQL dynamique. |
+| 25/12/2026 | L6 | MongoDB : la requête `{ site: "Rennes" }` touche deux shards (SHARD_MERGE) avec des zones limitées à chaque site. | Zones contiguës sur tout l'espace des clés (Bordeaux depuis MinKey, Rennes jusqu'à MaxKey) : SINGLE_SHARD. |
+| 25/12/2026 | L6 | Décision : clé `{ site, id_trajet }` avec une zone par site, plutôt que `_id` haché. | Requêtes d'un site et manifeste d'un trajet sur un seul shard ; prix : Bordeaux porte 45,5 % des documents. |
+
+## Hajji Wajdi
+
+| Date | Étape | Fait, erreur ou décision | Résolution |
+|---|---|---|---|
+| 27/12/2026 | L7 Docker | ORA-00600: internal error code, arguments: [ksipc: no private ips avail for use], [], [], [], [], [], [], [], [], [], [], [] | Le conteneur Oracle lancé avec --network none ne démarre pas. Après création d’un réseau Docker interne sans port publié, Oracle démarre et 00_comptes passe. |
+| 27/12/2026 | L7 Redis | La série de 500 demandes provient d’un seul client. | Test complémentaire sur la dernière place avec 16 clients redis-cli. Une acceptation, 15 refus et un seul blocage actif. |
+| 27/12/2026 | L7 | Le filtre du 8 juillet ne porte que sur les candidats. Six des 31 trajets du passager 4822 sont à venir. | Recalcul sur le ZIP avec nosql/verifier_l7.py. Les trois sorties concordent. Avec 25 départs passés, deux propositions changent. |
+| 27/12/2026 | L8 | Comment justifier un second moteur alors que le pic observé atteint 19 opérations en une minute ? | ADR-01 distingue option et vente. ADR-02 compare Neo4j aux deux plans Oracle et fixe les conditions de réexamen. |
