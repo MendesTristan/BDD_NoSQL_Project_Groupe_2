@@ -113,6 +113,11 @@ finit le plus tard (le plus grand score de l'ensemble trié). L'essai fait déso
 
 ## Vérification indépendante du L7 · Hajji Wajdi
 
+La [relance du 27 décembre](../resultats/L7_verification_wajdi.txt) sur une base neuve
+(étapes 00, 01, 02 et 08, puis Redis et Neo4j) retrouve les mêmes capacités et le même classement.
+Le débit Redis atteint 19 782 appels/s. Neo4j affiche 3 + 56 ms et Oracle 140 puis 190 ms.
+Les temps varient entre machines. Les chiffres du rapport restent ceux des captures du premier essai.
+
 ### Dernière place avec 16 clients
 
 Lancer `python nosql/test_concurrence_redis.py` avec Docker. Le test démarre un conteneur Redis 8

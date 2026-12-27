@@ -90,6 +90,7 @@ avec les valeurs C1 à C9 en tête et une capture d'écran par valeur de contrô
 
 | Date | Étape | Fait, erreur ou décision | Résolution |
 |---|---|---|---|
+| 27/12/2026 | L7 Docker | ORA-00600: internal error code, arguments: [ksipc: no private ips avail for use], [], [], [], [], [], [], [], [], [], [], [] | Le conteneur Oracle lancé avec --network none ne démarre pas. Après création d’un réseau Docker interne sans port publié, Oracle démarre et 00_comptes passe. |
 | 27/12/2026 | L7 Redis | La série de 500 demandes provient d’un seul client. | Test complémentaire sur la dernière place avec 16 clients redis-cli. Une acceptation, 15 refus et un seul blocage actif. |
 | 27/12/2026 | L7 | Le filtre du 8 juillet ne porte que sur les candidats. Six des 31 trajets du passager 4822 sont à venir. | Recalcul sur le ZIP avec nosql/verifier_l7.py. Les trois sorties concordent. Avec 25 départs passés, deux propositions changent. |
 | 27/12/2026 | L8 | Comment justifier un second moteur alors que le pic observé atteint 19 opérations en une minute ? | ADR-01 distingue option et vente. ADR-02 compare Neo4j aux deux plans Oracle et fixe les conditions de réexamen. |
