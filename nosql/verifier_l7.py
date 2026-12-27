@@ -70,7 +70,11 @@ def main():
         ordre = sorted(scores, key=lambda t: (-scores[t], -affinite[trajets[t][1:]], trajets[t][0], t))
         return [(t, libres[t], scores[t], affinite[trajets[t][1:]]) for t in ordre[:5]]
 
-    top = classer(voyages[MOI])
+    passes = {t for t in voyages[MOI] if trajets[t][0] < DATE}
+    print(f"Passager {MOI} : {len(passes)} départs avant le {DATE} sur {len(voyages[MOI])}.")
+    verifier("Départs passés (passager 4822)", len(passes), 25)
+    # L'historique (trajets partagés et affinité) ne compte que les départs passés, comme les deux requêtes.
+    top = classer(passes)
     sortie = (RACINE / "resultats/neo4j.txt").read_text(encoding="utf-8")
     # Les trois tableaux de la sortie ont les mêmes colonnes, avec ou sans barres.
     lignes_top = []
@@ -81,13 +85,9 @@ def main():
     verifier("Nombre de lignes des trois classements", len(lignes_top), 15)
     for i, moteur in enumerate(("Neo4j", "Oracle", "Oracle avec index")):
         verifier(moteur + " (trajet, libres, score, affinité)", top, lignes_top[5*i:5*i+5])
-    passes = {t for t in voyages[MOI] if trajets[t][0] < DATE}
-    print(f"Passager {MOI} : {len(passes)} départs avant le {DATE} sur {len(voyages[MOI])}.")
-    verifier("Départs passés (passager 4822)", len(passes), 25)
-    verifier("Score et affinité sur les seuls départs passés", classer(passes),
-             [(169222, 1, 1, 8), (203815, 2, 1, 8), (127352, 2, 1, 8),
-              (31839, 2, 1, 6), (24042, 2, 1, 6)])
-
+    # Pour mémoire : en comptant aussi les 6 départs à venir (première version), deux propositions changeaient.
+    verifier("Première version (31 trajets, départs à venir compris)", [t for t, *_ in classer(voyages[MOI])],
+             [169222, 31839, 24042, 231476, 178249])
 
 if __name__ == "__main__":
     main()

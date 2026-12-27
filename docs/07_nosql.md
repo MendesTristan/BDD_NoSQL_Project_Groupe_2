@@ -32,7 +32,7 @@ capacité sous verrou.
 
 | Essai | Résultat |
 |---|---|
-| Chargement du cache (trajets partant du 08 au 14/07/2026) | 3 360 trajets, 5 332 places libres, 0,36 s |
+| Chargement du cache (trajets partant du 08 au 14/07/2026) | 3 360 trajets, 5 332 places libres, 0,34 s |
 | Ruée : 500 demandes d'une place, mélangées, sur 50 trajets qui ont 90 places libres | 90 acceptées, 410 refusées, 0 trajet en sur-réservation |
 | Blocage non payé de 1,5 s sur un trajet à 1 place | le second passager est refusé, puis accepté 2 s plus tard |
 | Blocage de 10 min puis blocage de 1 s sur un trajet à 2 places | 1,5 s plus tard, seule la place du blocage court est revenue |
@@ -46,39 +46,40 @@ nombreuses que les ventes, et par l'expiration automatique des blocages : aucune
 ## Neo4j · recommander des trajets (`resultats/neo4j.txt`)
 
 **Besoin.** « Les passagers qui ont voyagé avec vous partent aussi sur… » : un parcours à deux sauts (mes trajets →
-mes covoitureurs → leurs trajets à venir qui ont encore des places).
+mes covoitureurs → leurs trajets à venir qui ont encore des places). « Passé » et « à venir » se lisent par rapport au
+08/07/2026 : l'historique du passager (trajets partagés et affinité) ne compte que les départs antérieurs.
 
 **Modèle.**
 `(:Passager {id})-[:A_RESERVE {nb_places}]->(:Trajet {id, categorie, debut, capacite, places_confirmees})-[:PART_DE]->(:Site {id, ville})`.
 Le passager n'est qu'un identifiant. Import par `LOAD CSV` (`nosql/neo4j/02_import.cypher`) : 244 779 trajets,
-20 269 passagers et 253 941 réservations confirmées (= C3), en 40,7 s.
+20 269 passagers et 253 941 réservations confirmées (= C3), en 53,6 s.
 
 **Classement.** Trois critères, dans l'ordre :
 1. le **score de covoiturage** : le nombre de trajets partagés avec les passagers qui ont réservé le trajet proposé ;
-2. l'**affinité** : combien de mes trajets confirmés ont le même site et la même catégorie que le trajet proposé ;
+2. l'**affinité** : combien de mes trajets passés ont le même site et la même catégorie que le trajet proposé ;
 3. le **départ le plus proche**.
 
 La première version s'arrêtait au score. Comme le graphe est peu dense (voir les limites), tous les trajets proposés
-au passager 4822 avaient un score de 1, et leur ordre ne venait que de leur numéro. Son historique va de 8 trajets
-(Grenoble vacances, Grenoble week-end) à 1 (Bordeaux événement). Avec l'affinité, les trajets « Grenoble
-vacances » et « Grenoble week-end » passent devant, et un trajet « Rennes événement » sort des cinq premiers. Le
-départ le plus proche départage ensuite les égalités, au lieu du numéro de trajet.
+au passager 4822 avaient un score de 1, et leur ordre ne venait que de leur numéro. Avec l'affinité, ses
+destinations habituelles passent devant : 8 départs passés en « Grenoble week-end », 6 en « Grenoble vacances ». Le
+départ le plus proche départage ensuite les égalités, au lieu du numéro de trajet. Résultat : 169222, 203815, 127352,
+31839, 24042 (voir la vérification ci-dessous pour la version d'origine).
 
 **Mesures** (passager 4822, celui qui a le plus de trajets confirmés : 31 ; chaque mesure suit une première
 exécution) :
 
 | Moteur | Requête | Temps côté serveur | Blocs lus |
 |---|---|---|---|
-| Neo4j | `nosql/neo4j/03_recommandation.cypher` (motif à deux sauts) | 4 ms + 61 ms | — |
-| Oracle, base après L5 (pas d'index sur `reservation.id_trajet`) | `nosql/neo4j/04_reco_oracle.sql` (trois auto-jointures de RESERVATION) | 0,12 s | 3 580 |
-| Oracle, avec un index `(id_trajet, statut, id_passager)` | même requête | 0,14 s | 1 948 |
+| Neo4j | `nosql/neo4j/03_recommandation.cypher` (motif à deux sauts) | 2 ms + 35 ms | — |
+| Oracle, base après L5 (pas d'index sur `reservation.id_trajet`) | `nosql/neo4j/04_reco_oracle.sql` (trois auto-jointures de RESERVATION) | 0,12 s | 3 237 |
+| Oracle, avec un index `(id_trajet, statut, id_passager)` | même requête | 0,07 s | 1 593 |
 
 Les deux moteurs rendent exactement les mêmes cinq trajets, dans le même ordre : la requête Cypher est vérifiée
 par le SQL.
 
-**Lecture honnête de la comparaison.** L'index divise par près de deux les blocs lus par Oracle, mais il ne change
-pas le temps : à ce volume, les blocs sont déjà en mémoire, et la requête reste sous 0,15 s. Neo4j répond en une
-soixantaine de millisecondes. L'écart vient de la forme de la requête, pas de l'absence d'index : Neo4j suit les
+**Lecture honnête de la comparaison.** L'index divise par deux les blocs lus par Oracle (3 237 → 1 593) et
+le temps passe de 0,12 à 0,07 s : à ce volume, les blocs sont déjà en mémoire, et la requête reste sous 0,15 s dans
+les deux cas. Neo4j répond en une quarantaine de millisecondes. L'écart vient de la forme de la requête, pas de l'absence d'index : Neo4j suit les
 relations à partir d'un seul passager, alors qu'Oracle joint RESERVATION trois fois avec elle-même. À notre volume,
 Oracle suffit donc aussi. Neo4j se justifie si la recommandation s'étend à trois sauts ou plus (les covoitureurs de
 mes covoitureurs) : chaque saut ajoute une auto-jointure en SQL, et seulement une relation à suivre dans le graphe.
@@ -108,7 +109,7 @@ finit le plus tard (le plus grand score de l'ensemble trié). L'essai fait déso
 
 - **Elasticsearch** servirait une recherche plein texte des trajets. Mais nos libellés (« Trajet week-end 1 ») ne
   contiennent rien à chercher. La recherche par site, catégorie, jour et places libres est servie par l'index
-  composé d'Oracle (Q2 du L5 : 3 369 → 44 blocs).
+  composé d'Oracle (Q2 du L5 : 3 382 → 44 blocs).
 - **Cassandra** conviendrait à un historique massif de consultations, que nos données ne contiennent pas.
 
 ## Vérification indépendante du L7 · Hajji Wajdi
@@ -147,3 +148,11 @@ Les trajets communs et l’affinité utilisent en revanche les 31 trajets confir
 Pour présenter la recommandation comme fondée sur les voyages passés, il faudrait filtrer aussi les
 trajets communs et ceux de l’affinité dans les deux requêtes. La variante conserve le même stock final
 et les mêmes réservations candidates. Elle isole l’effet du filtre sans reconstituer les ventes connues au 8 juillet.
+
+### Suite donnée (27/12/2026)
+
+Le filtre est appliqué : dans `03_recommandation.cypher` comme dans `04_reco_oracle.sql`, les trajets partagés et
+l'affinité ne comptent plus que les départs antérieurs au 08/07/2026. Relance complète du même jour : Neo4j, Oracle
+sans index et Oracle avec index donnent 169222, 203815, 127352, 31839, 24042, avec les affinités 8, 8, 8, 6, 6, soit
+la variante calculée ci-dessus. `nosql/verifier_l7.py` compare désormais les trois sorties à ce classement, et garde
+la première version (31 trajets) comme point de comparaison.
